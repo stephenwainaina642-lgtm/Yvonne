@@ -55,6 +55,20 @@ export default function InvoicesPage() {
     } catch (e: any) { setError(e.message); } finally { setSaving(false); }
   }
 
+  async function issueInvoice(id: string) {
+    setSaving(true); setError(null);
+    try { await apiPost(`/sales/invoices/${id}/issue`, {}); await load(); }
+    catch (e: any) { setError(e.message); } finally { setSaving(false); }
+  }
+
+  async function voidInvoice(id: string) {
+    const reason = window.prompt('Reason for voiding this invoice?');
+    if (!reason) return;
+    setSaving(true); setError(null);
+    try { await apiPost(`/sales/invoices/${id}/void`, { reason }); await load(); }
+    catch (e: any) { setError(e.message); } finally { setSaving(false); }
+  }
+
   return (
     <div>
       <h1 className="text-2xl font-bold mb-4">Invoices</h1>
@@ -70,8 +84,8 @@ export default function InvoicesPage() {
       </form>
       <div className="border rounded bg-white overflow-hidden">
         <table className="w-full text-sm">
-          <thead className="bg-gray-50 text-left"><tr><th className="p-2">Number</th><th className="p-2">Customer</th><th className="p-2">Status</th><th className="p-2">Due</th><th className="p-2">Total</th></tr></thead>
-          <tbody>{items.map((inv) => (<tr key={inv.id} className="border-t"><td className="p-2 font-mono">{inv.invoiceNumber ?? inv.id.slice(0, 8)}</td><td className="p-2">{inv.customer?.name ?? '-'}</td><td className="p-2">{inv.status}</td><td className="p-2">{inv.dueDate ? String(inv.dueDate).slice(0, 10) : '-'}</td><td className="p-2">{inv.total ?? ''} {inv.currency ?? ''}</td></tr>))}</tbody>
+          <thead className="bg-gray-50 text-left"><tr><th className="p-2">Number</th><th className="p-2">Customer</th><th className="p-2">Status</th><th className="p-2">Due</th><th className="p-2">Total</th><th className="p-2">Actions</th></tr></thead>
+          <tbody>{items.map((inv) => (<tr key={inv.id} className="border-t"><td className="p-2 font-mono">{inv.invoiceNumber ?? inv.id.slice(0, 8)}</td><td className="p-2">{inv.customer?.name ?? '-'}</td><td className="p-2">{inv.status}</td><td className="p-2">{inv.dueDate ? String(inv.dueDate).slice(0, 10) : '-'}</td><td className="p-2">{inv.total ?? ''} {inv.currency ?? ''}</td><td className="p-2 flex gap-2">{inv.status === 'DRAFT' && <button onClick={() => void issueInvoice(inv.id)} className="px-2 py-1 border rounded text-xs">Issue</button>}{inv.status !== 'VOID' && <button onClick={() => void voidInvoice(inv.id)} className="px-2 py-1 border rounded text-xs text-red-700">Void</button>}</td></tr>))}</tbody>
         </table>
         {items.length === 0 && !error && <p className="p-4 text-gray-500">No invoices.</p>}
       </div>

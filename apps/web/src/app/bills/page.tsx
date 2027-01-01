@@ -70,6 +70,16 @@ export default function BillsPage() {
     catch (e: any) { setError(e.message); } finally { setSaving(false); }
   }
 
+  async function recordPayment(id: string) {
+    const amount = window.prompt('Payment amount?');
+    if (!amount) return;
+    setSaving(true); setError(null);
+    try {
+      await apiPost(`/purchases/bills/${id}/payments`, { amount, date: new Date().toISOString().slice(0, 10), method: 'BANK_TRANSFER' });
+      await load();
+    } catch (e: any) { setError(e.message); } finally { setSaving(false); }
+  }
+
   return (
     <div>
       <h1 className="text-2xl font-bold mb-4">Bills</h1>
@@ -86,7 +96,7 @@ export default function BillsPage() {
       <div className="border rounded bg-white overflow-hidden">
         <table className="w-full text-sm">
           <thead className="bg-gray-50 text-left"><tr><th className="p-2">Number</th><th className="p-2">Supplier</th><th className="p-2">Status</th><th className="p-2">Due</th><th className="p-2">Total</th><th className="p-2">Actions</th></tr></thead>
-          <tbody>{items.map((b) => (<tr key={b.id} className="border-t"><td className="p-2 font-mono">{b.billNumber ?? b.id.slice(0, 8)}</td><td className="p-2">{b.supplier?.name ?? '-'}</td><td className="p-2">{b.status}</td><td className="p-2">{b.dueDate ? String(b.dueDate).slice(0, 10) : '-'}</td><td className="p-2">{b.total ?? ''} {b.currency ?? ''}</td><td className="p-2 flex gap-2">{b.status === 'DRAFT' && <button onClick={() => void enterBillAction(b.id)} className="px-2 py-1 border rounded text-xs">Enter/Post</button>}{b.status !== 'VOID' && <button onClick={() => void voidBill(b.id)} className="px-2 py-1 border rounded text-xs text-red-700">Void</button>}</td></tr>))}</tbody>
+          <tbody>{items.map((b) => (<tr key={b.id} className="border-t"><td className="p-2 font-mono">{b.billNumber ?? b.id.slice(0, 8)}</td><td className="p-2">{b.supplier?.name ?? '-'}</td><td className="p-2">{b.status}</td><td className="p-2">{b.dueDate ? String(b.dueDate).slice(0, 10) : '-'}</td><td className="p-2">{b.total ?? ''} {b.currency ?? ''}</td><td className="p-2 flex gap-2">{b.status === 'DRAFT' && <button onClick={() => void enterBillAction(b.id)} className="px-2 py-1 border rounded text-xs">Enter/Post</button>}{(b.status === 'ENTERED' || b.status === 'PARTIALLY_PAID') && <button onClick={() => void recordPayment(b.id)} className="px-2 py-1 border rounded text-xs">Pay</button>}{b.status !== 'VOID' && <button onClick={() => void voidBill(b.id)} className="px-2 py-1 border rounded text-xs text-red-700">Void</button>}</td></tr>))}</tbody>
         </table>
         {items.length === 0 && !error && <p className="p-4 text-gray-500">No bills.</p>}
       </div>

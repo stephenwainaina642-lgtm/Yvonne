@@ -20,14 +20,13 @@ import {
 } from '@yvonne/validation';
 import { createBusinessFoundation } from '@yvonne/database';
 import { recordAudit } from '../lib/audit';
-import { ok, pageMeta, parse, skipTake } from '../lib/http';
+import { pageMeta, parse, skipTake } from '../lib/http';
 import { asyncHandler } from '../middleware/auth';
 import { requirePermission } from '../middleware/rbac';
 import { getTenant } from '../middleware/tenant';
 import type { AppDeps, TenantContext } from '../types';
 import { createApprovalRequest, loadPolicies } from '../services/approval-service';
 import {
-  closePeriod,
   createJournalEntry,
   postJournalEntry,
   reverseJournalEntry,

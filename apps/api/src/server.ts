@@ -1,5 +1,4 @@
 import { createApp } from './app';
-import { PrismaClient } from '@yvonne/database';
 import { createPrismaClient } from '@yvonne/database';
 import { createServer } from 'http';
 import dotenv from 'dotenv';

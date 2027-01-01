@@ -112,7 +112,7 @@ export function createIntegrationsRouter(deps: AppDeps): Router {
     '/:id/credentials',
     requirePermission('integrations:manage'),
     asyncHandler(async (req: Request, res: Response) => {
-      const tenant = getTenant(req);
+      getTenant(req);
       const id = z.string().cuid().parse(req.params.id);
       const creds = await deps.prisma.integrationCredential.findMany({
         where: { integrationId: id },
@@ -157,7 +157,7 @@ export function createIntegrationsRouter(deps: AppDeps): Router {
     '/:id/webhook-events',
     requirePermission('integrations:read'),
     asyncHandler(async (req: Request, res: Response) => {
-      const tenant = getTenant(req);
+      getTenant(req);
       const id = z.string().cuid().parse(req.params.id);
       const events = await deps.prisma.webhookEvent.findMany({
         where: { integrationId: id },

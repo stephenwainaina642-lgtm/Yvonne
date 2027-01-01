@@ -4,7 +4,7 @@ import { Errors } from '@yvonne/shared';
 import { acceptInvitationSchema, loginSchema, registerSchema, updateProfileSchema } from '@yvonne/validation';
 import { hashPassword, verifyPassword } from '../lib/password';
 import { recordAudit, recordSecurityEvent } from '../lib/audit';
-import { ok, parse } from '../lib/http';
+import { parse } from '../lib/http';
 import { hashToken, SESSION_COOKIE } from '../lib/tokens';
 import { asyncHandler } from '../middleware/auth';
 import type { AppDeps } from '../types';
@@ -13,7 +13,6 @@ import {
   clearSessionCookies,
   createSessionForUser,
   ensureReferenceData,
-  getSystemRole,
   provisionOrganization,
 } from '../services/provisioning';
 

@@ -9,7 +9,7 @@ import {
   updateOrganizationSchema,
 } from '@yvonne/validation';
 import { recordAudit } from '../lib/audit';
-import { ok, parse, pageMeta, skipTake } from '../lib/http';
+import { parse, pageMeta, skipTake } from '../lib/http';
 import { hashToken } from '../lib/tokens';
 import { asyncHandler } from '../middleware/auth';
 import type { AppDeps } from '../types';

@@ -4,7 +4,6 @@ import helmet from 'helmet';
 import cors from 'cors';
 import rateLimit from 'express-rate-limit';
 import cookieParser from 'cookie-parser';
-import { createServer as createHttpsServer } from 'http';
 import { PrismaClient } from '@yvonne/database';
 import {
   createErrorHandler,

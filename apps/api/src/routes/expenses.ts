@@ -3,7 +3,6 @@ import { Prisma } from '@yvonne/database';
 import { Errors, dec, parseDateOnly, roundLedger } from '@yvonne/shared';
 import { createExpenseSchema, expenseListQuerySchema, idSchema } from '@yvonne/validation';
 import { evaluateActionPolicy, hasPermission } from '@yvonne/permissions';
-import { recordAudit } from '../lib/audit';
 import { pageMeta, parse, skipTake } from '../lib/http';
 import { asyncHandler } from '../middleware/auth';
 import { requirePermission } from '../middleware/rbac';

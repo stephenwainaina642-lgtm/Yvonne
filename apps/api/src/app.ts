@@ -28,6 +28,8 @@ import { createVoiceRouter } from './routes/voice';
 import { createAssistantRouter } from './routes/assistant';
 import { createWebhooksRouter } from './routes/webhooks';
 import { createApprovalsRouter } from './routes/approvals';
+import { createDocumentsRouter } from './routes/documents';
+import { createBankingRouter } from './routes/banking';
 
 export interface AppDeps {
   prisma: PrismaClient;
@@ -104,6 +106,8 @@ export function createApp(deps: AppDeps) {
   v1Router.use('/voice', createVoiceRouter(deps));
   v1Router.use('/assistant', createAssistantRouter(deps));
   v1Router.use('/approvals', createApprovalsRouter(deps));
+  v1Router.use('/documents', createDocumentsRouter(deps));
+  v1Router.use('/banking', createBankingRouter(deps));
 
   app.use('/api/v1', v1Router);
 

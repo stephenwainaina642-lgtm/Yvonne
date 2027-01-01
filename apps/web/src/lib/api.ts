@@ -4,6 +4,7 @@
  */
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000/api/v1';
+export function getBaseUrl() { return BASE_URL; }
 export const AUTH_URL =
   process.env.NEXT_PUBLIC_AUTH_URL || BASE_URL.replace(/\/api\/v1\/?$/, '/api');
 

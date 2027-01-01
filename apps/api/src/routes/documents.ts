@@ -1,8 +1,31 @@
 import { Router, type Request, type Response } from 'express';
+import multer from 'multer';
+import path from 'node:path';
+import { createHash } from 'node:crypto';
+import { z } from 'zod';
+import { Errors } from '@yvonne/shared';
+import { recordAudit } from '../lib/audit';
+import { parse as validateBody } from '../lib/http';
 import { asyncHandler } from '../middleware/auth';
 import { requirePermission } from '../middleware/rbac';
 import { getTenant } from '../middleware/tenant';
 import type { AppDeps } from '../types';
+import { buildStorageKey, readStoredObject, writeStoredObject } from '../services/storage';
+
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 10 * 1024 * 1024, files: 1 },
+});
+
+const ALLOWED_MIME = new Set([
+  'application/pdf',
+  'image/png',
+  'image/jpeg',
+  'image/webp',
+  'text/csv',
+  'text/plain',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+]);
 
 export function createDocumentsRouter(deps: AppDeps): Router {
   const router = Router();
@@ -22,6 +45,75 @@ export function createDocumentsRouter(deps: AppDeps): Router {
         },
       });
       res.json({ data: documents });
+    }),
+  );
+
+  router.post(
+    '/',
+    requirePermission('documents:upload'),
+    upload.single('file'),
+    asyncHandler(async (req: Request, res: Response) => {
+      const tenant = getTenant(req);
+      const file = (req as Request & { file?: { originalname: string; mimetype: string; size: number; buffer: Buffer } }).file;
+      if (!file) throw Errors.validation('A file is required (field name: file)');
+      if (!ALLOWED_MIME.has(file.mimetype)) {
+        throw Errors.validation(`Unsupported file type: ${file.mimetype}`);
+      }
+      const input = validateBody(
+        z.object({
+          type: z.enum(['SUPPLIER_INVOICE', 'RECEIPT', 'BANK_STATEMENT', 'CUSTOMER_INVOICE', 'PURCHASE_ORDER', 'CREDIT_NOTE', 'PAYROLL', 'SUPPLIER_STATEMENT', 'OTHER']).default('OTHER'),
+        }),
+        req.body ?? {},
+      );
+      const checksum = createHash('sha256').update(file.buffer).digest('hex');
+      const ext = path.extname(file.originalname || '').slice(0, 10);
+      const storageKey = buildStorageKey(tenant.businessId, checksum, ext);
+      await writeStoredObject(deps.config.storageLocalPath, storageKey, file.buffer);
+
+      const doc = await deps.prisma.$transaction(async (tx) => {
+        const created = await tx.document.create({
+          data: {
+            organizationId: tenant.organizationId,
+            businessId: tenant.businessId,
+            type: input.type,
+            status: 'UPLOADED',
+            fileName: file.originalname || `upload${ext}`,
+            mimeType: file.mimetype,
+            sizeBytes: file.size,
+            storageKey,
+            checksumSha256: checksum,
+            uploadedById: tenant.userId ?? null,
+          },
+        });
+        await recordAudit(tx, {
+          organizationId: tenant.organizationId,
+          businessId: tenant.businessId,
+          actorType: tenant.actorType,
+          actorId: tenant.actorId,
+          action: 'document.uploaded',
+          entityType: 'Document',
+          entityId: created.id,
+          after: { fileName: created.fileName, mimeType: created.mimeType, sizeBytes: created.sizeBytes, type: created.type },
+        });
+        return created;
+      });
+
+      res.status(201).json({ data: { document: doc } });
+    }),
+  );
+
+  router.get(
+    '/:id/content',
+    requirePermission('documents:read'),
+    asyncHandler(async (req: Request, res: Response) => {
+      const tenant = getTenant(req);
+      const id = z.string().cuid().parse(req.params.id);
+      const doc = await deps.prisma.document.findFirst({ where: { id, businessId: tenant.businessId } });
+      if (!doc) throw Errors.notFound('Document');
+      const data = await readStoredObject(deps.config.storageLocalPath, doc.storageKey);
+      res.setHeader('Content-Type', doc.mimeType);
+      res.setHeader('Content-Disposition', `inline; filename="${doc.fileName.replace(/"/g, '')}"`);
+      res.send(data);
     }),
   );
 

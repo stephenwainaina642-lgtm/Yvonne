@@ -1,0 +1,115 @@
+import 'dotenv/config';
+import express from 'express';
+import helmet from 'helmet';
+import cors from 'cors';
+import rateLimit from 'express-rate-limit';
+import cookieParser from 'cookie-parser';
+import { createServer as createHttpsServer } from 'http';
+import { PrismaClient } from '@yvonne/database';
+import {
+  createErrorHandler,
+  notFoundHandler,
+} from './middleware/error';
+import { createAuthenticate } from './middleware/auth';
+import { createTenantResolver } from './middleware/tenant';
+import { createPublicAuthRouter } from './routes/auth';
+import { createOrganizationsRouter } from './routes/organizations';
+import { createAccountingRouter } from './routes/accounting';
+import { createSalesRouter } from './routes/sales';
+import { createPurchasesRouter } from './routes/purchases';
+import { createExpensesRouter } from './routes/expenses';
+import { createTaxRouter } from './routes/tax';
+import { createPayrollRouter } from './routes/payroll';
+import { createBillingRouter } from './routes/billing';
+import { createIntegrationsRouter } from './routes/integrations';
+import { createAuditRouter } from './routes/audit';
+import { createCommunicationsRouter } from './routes/communications';
+import { createVoiceRouter } from './routes/voice';
+import { createAssistantRouter } from './routes/assistant';
+
+export interface AppDeps {
+  prisma: PrismaClient;
+  config: any;
+  fetchImpl?: typeof fetch;
+  model?: any;
+}
+
+export function createApp(deps: AppDeps) {
+  const app = express();
+
+  // Security headers
+  app.use(helmet());
+
+  // CORS - allow configured origins only
+  const corsOrigins = deps.config?.corsOrigins || ['http://localhost:3000'];
+  app.use(cors({
+    origin: corsOrigins,
+    credentials: true,
+    methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
+  }));
+
+  // Rate limiting
+  const generalLimiter = rateLimit({
+    windowMs: deps.config?.rateLimits?.general?.windowMs ?? 15 * 60 * 1000,
+    max: deps.config?.rateLimits?.general?.max ?? 100,
+    standardHeaders: true,
+    legacyHeaders: false,
+  });
+  app.use('/api', generalLimiter);
+
+  // Stricter limit on auth routes
+  const authLimiter = rateLimit({
+    windowMs: deps.config?.rateLimits?.auth?.windowMs ?? 15 * 60 * 1000,
+    max: deps.config?.rateLimits?.auth?.max ?? 10,
+    standardHeaders: true,
+    legacyHeaders: false,
+  });
+  app.use('/api/auth', authLimiter);
+
+  // Raw body capture for webhooks (must be before json parser)
+  app.use('/api/webhooks', express.raw({ type: '*/*', limit: '50mb' }));
+
+  // Standard JSON body parser
+  app.use(express.json({ limit: '50mb' }));
+
+  // Cookie parsing for sessions + CSRF
+  app.use(cookieParser());
+
+  // Tenant resolver - sets req.tenant and req.auth
+  app.use(createTenantResolver(deps));
+
+  // Authenticate session / API token
+  app.use(createAuthenticate(deps));
+
+  // Public routes (no auth required): register, login, invitation accept
+  app.use('/api', createPublicAuthRouter(deps));
+
+  // All other API routes require auth; mount them under /api/v1
+  const v1Router = express.Router();
+  v1Router.use('/organizations', createOrganizationsRouter(deps));
+  v1Router.use('/businesses', createAccountingRouter(deps));
+  v1Router.use('/sales', createSalesRouter(deps));
+  v1Router.use('/purchases', createPurchasesRouter(deps));
+  v1Router.use('/expenses', createExpensesRouter(deps));
+  v1Router.use('/tax', createTaxRouter(deps));
+  v1Router.use('/payroll', createPayrollRouter(deps));
+  v1Router.use('/billing', createBillingRouter(deps));
+  v1Router.use('/integrations', createIntegrationsRouter(deps));
+  v1Router.use('/audit', createAuditRouter(deps));
+  v1Router.use('/communications', createCommunicationsRouter(deps));
+  v1Router.use('/voice', createVoiceRouter(deps));
+  v1Router.use('/assistant', createAssistantRouter(deps));
+
+  app.use('/api/v1', v1Router);
+
+  // Health check
+  app.get('/healthz', (_req, res) => res.json({ ok: true }));
+
+  // Error handlers (must be after all routes)
+  app.use(notFoundHandler);
+  app.use(createErrorHandler);
+
+  return app;
+}
+
+

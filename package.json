@@ -1,0 +1,48 @@
+{
+  "name": "yvonne-ai",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Yvonne AI — autonomous AI accounting and financial operations platform by Nexalink",
+  "license": "UNLICENSED",
+  "workspaces": [
+    "apps/*",
+    "packages/*",
+    "integrations/*"
+  ],
+  "engines": {
+    "node": ">=20.11"
+  },
+  "scripts": {
+    "dev": "concurrently -n api,web,worker -c blue,green,magenta \"npm run dev -w @yvonne/api\" \"npm run dev -w @yvonne/web\" \"npm run dev -w @yvonne/worker\"",
+    "dev:api": "npm run dev -w @yvonne/api",
+    "dev:web": "npm run dev -w @yvonne/web",
+    "dev:worker": "npm run dev -w @yvonne/worker",
+    "build": "npm run build -w @yvonne/database && npm run build -w @yvonne/api && npm run build -w @yvonne/worker && npm run build -w @yvonne/web",
+    "build:api": "npm run build -w @yvonne/database && npm run build -w @yvonne/api",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "vitest run && npm run test -w @yvonne/api",
+    "test:unit": "vitest run",
+    "test:api": "npm run test -w @yvonne/api",
+    "test:web": "npm run test -w @yvonne/web",
+    "test:e2e": "npm run test:e2e -w @yvonne/web",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "db:generate": "npm run generate -w @yvonne/database",
+    "db:migrate": "npm run migrate -w @yvonne/database",
+    "db:deploy": "npm run migrate:deploy -w @yvonne/database",
+    "db:seed": "npm run seed -w @yvonne/database",
+    "db:reset": "npm run reset -w @yvonne/database"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "concurrently": "^9.1.2",
+    "eslint": "^9.24.0",
+    "prettier": "^3.5.3",
+    "tsup": "^8.4.0",
+    "tsx": "^4.19.3",
+    "typescript": "5.9.3",
+    "typescript-eslint": "^8.30.0",
+    "vitest": "3.2.7"
+  }
+}

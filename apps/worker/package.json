@@ -1,0 +1,18 @@
+{
+  "name": "@yvonne/worker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "start": "node dist/index.js",
+    "build": "tsup",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@yvonne/database": "*",
+    "@yvonne/integrations": "*",
+    "@yvonne/shared": "*",
+    "dotenv": "^16.4.7"
+  }
+}

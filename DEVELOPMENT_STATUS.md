@@ -1,0 +1,32 @@
+# Development Status
+
+This file is an honest account of what is implemented, tested, and verified in this repository. It is updated as work progresses.
+
+## Implemented and unit-tested (verified locally)
+
+- Prisma schema + initial migration applied to `yvonne_dev`; dev DB seeded with system roles and subscription plans.
+- Shared packages with unit tests: `@yvonne/database`, `@yvonne/validation`, `@yvonne/permissions`, `@yvonne/payroll-engine`, `@yvonne/agent-core`, `@yvonne/shared`, plus provider integration packages (nexaPOS, Gmail, Outlook, banking) — 16 test files / 106 tests pass via `npm run test:unit`.
+- API foundation tests (register/login/CSRF/duplicate handling) pass against the `yvonne_test` database via `npm run test:api`.
+- API route modules (typechecked): auth, organizations, accounting (journals, accounts, periods, reports), sales, purchases, expenses, payroll (employees, runs, approve), tax (rates, returns, compliance tasks), billing (plans, subscription, usage, payments), integrations (CRUD, encrypted credentials, webhook secret), audit, communications (email accounts, conversations, message send), voice (session create/list/get/end), assistant (turn, sessions, messages).
+- Worker: nexaPOS sync job processing, PENDING approval/request and invitation expiry, trialing → CANCELED transitions.
+- Web app: landing, login, register, app shell with 18 nav sections, dashboard, Yvonne chat (assistant turn), voice workspace (session list/create/end).
+
+## Not verified / environment-gated
+
+- Live provider calls (OpenAI Realtime, Gmail/Outlook OAuth, nexaPOS, Stripe) require real credentials; they are wired through env-gated code paths and are **not** exercised in this environment.
+- Voice UI features that need browser microphone access (WebRTC/SpeechRecognition/SpeechSynthesis) are not implemented; only session records are created via the API.
+- Webhook signature verification endpoint (`POST /integrations/webhooks/:integrationId`) is not yet implemented.
+- OAuth start/callback flows for Gmail/Outlook (`/communications/oauth/...`) are not yet implemented; email account creation stores DISCONNECTED accounts until connect flow exists.
+- End-to-end tests against a real browser are not present.
+- Production deployment (Docker, CI pipeline) is not set up.
+
+## Environment problems encountered
+
+- Local `postgresql-x64-18` Windows service stopped after a harness/server restart and `Start-Service postgresql-x64-18` failed with `StartServiceFailed`; API integration tests cannot run until PostgreSQL 18 is running again at `127.0.0.1:5432` (they passed 7/7 while it was up).
+- `psql.exe` commands time out/cancel in this shell; Prisma CLI scripts (run via Node with `DATABASE_URL` injected) work reliably instead.
+- PowerShell in this environment rejects `&&`, `head`, `tail`, `wc`; single commands or file redirection are required.
+
+## Known limitations
+
+- Some route handlers are intentionally minimal while the corresponding provider integrations are pending; they fail loudly (structured errors) rather than pretending to work.
+- Docs are maintained at the repository root (README, ARCHITECTURE, DEVELOPMENT_STATUS).

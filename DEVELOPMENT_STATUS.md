@@ -16,7 +16,7 @@ This file is an honest account of what is implemented, tested, and verified in t
 
 - Live provider calls (OpenAI Realtime, Gmail/Outlook OAuth, nexaPOS, Stripe) require real credentials; they are wired through env-gated code paths and are **not** exercised in this environment.
 - OAuth start/callback flows for Gmail/Outlook (`/api/v1/communications/oauth/:provider/start` and `/callback`) are implemented with signed OAuth state and encrypted token storage; live provider token exchange is covered with a mocked fetch in tests.
-- End-to-end tests against a real browser are not present.
+- The app shell renders 18 navigation links, but only `/` (landing), `/login`, `/register`, `/dashboard`, `/chat` and `/voice` have pages; the remaining links (invoices, bills, approvals, etc.) have working API routes but no dedicated web pages yet.
 - Production deployment (Docker, CI pipeline) is not set up.
 
 ## Environment problems encountered and resolved

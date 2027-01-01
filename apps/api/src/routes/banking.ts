@@ -83,5 +83,33 @@ export function createBankingRouter(deps: AppDeps): Router {
     }),
   );
 
+  router.patch(
+    '/transactions/:id',
+    requirePermission('banking:reconcile'),
+    asyncHandler(async (req: Request, res: Response) => {
+      const tenant = getTenant(req);
+      const id = z.string().cuid().parse(req.params.id);
+      const input = validateBody(z.object({ status: z.enum(['UNMATCHED', 'MATCHED', 'RECONCILED', 'EXCLUDED']) }), req.body);
+      const existing = await deps.prisma.bankTransaction.findFirst({ where: { id, bankAccount: { businessId: tenant.businessId } } });
+      if (!existing) throw Errors.notFound('Bank transaction');
+      const tx = await deps.prisma.$transaction(async (db) => {
+        const updated = await db.bankTransaction.update({ where: { id: existing.id }, data: { status: input.status } });
+        await recordAudit(db, {
+          organizationId: tenant.organizationId,
+          businessId: tenant.businessId,
+          actorType: tenant.actorType,
+          actorId: tenant.actorId,
+          action: 'bank_transaction.status_updated',
+          entityType: 'BankTransaction',
+          entityId: updated.id,
+          before: { status: existing.status },
+          after: { status: updated.status },
+        });
+        return updated;
+      });
+      res.json({ data: { transaction: tx } });
+    }),
+  );
+
   return router;
 }

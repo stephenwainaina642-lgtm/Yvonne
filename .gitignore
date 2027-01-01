@@ -41,3 +41,6 @@ blob-report/
 
 # Local runtime state
 .tmp/
+
+storage/
+

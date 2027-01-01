@@ -65,10 +65,12 @@ export function createDocumentsRouter(deps: AppDeps): Router {
         }),
         req.body ?? {},
       );
-      const checksum = createHash('sha256').update(file.buffer).digest('hex');
+      const buffer = Buffer.isBuffer(file.buffer) ? file.buffer : Buffer.from(file.buffer);
+      const checksum = createHash('sha256').update(buffer).digest('hex');
       const ext = path.extname(file.originalname || '').slice(0, 10);
       const storageKey = buildStorageKey(tenant.businessId, checksum, ext);
-      await writeStoredObject(deps.config.storageLocalPath, storageKey, file.buffer);
+      const storageRoot = deps.config.storageLocalPath || path.resolve(process.cwd(), 'storage');
+      await writeStoredObject(storageRoot, storageKey, buffer);
 
       const doc = await deps.prisma.$transaction(async (tx) => {
         const created = await tx.document.create({
@@ -110,7 +112,8 @@ export function createDocumentsRouter(deps: AppDeps): Router {
       const id = z.string().cuid().parse(req.params.id);
       const doc = await deps.prisma.document.findFirst({ where: { id, businessId: tenant.businessId } });
       if (!doc) throw Errors.notFound('Document');
-      const data = await readStoredObject(deps.config.storageLocalPath, doc.storageKey);
+      const storageRoot = deps.config.storageLocalPath || path.resolve(process.cwd(), 'storage');
+      const data = await readStoredObject(storageRoot, doc.storageKey);
       res.setHeader('Content-Type', doc.mimeType);
       res.setHeader('Content-Disposition', `inline; filename="${doc.fileName.replace(/"/g, '')}"`);
       res.send(data);

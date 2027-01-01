@@ -10,7 +10,7 @@ import {
   createErrorHandler,
   notFoundHandler,
 } from './middleware/error';
-import { createAuthenticate } from './middleware/auth';
+import { createAuthenticate, csrfGuard } from './middleware/auth';
 import { createTenantResolver } from './middleware/tenant';
 import { createPublicAuthRouter } from './routes/auth';
 import { createOrganizationsRouter } from './routes/organizations';
@@ -79,6 +79,7 @@ export function createApp(deps: AppDeps) {
   // Authenticate session / API token first, then resolve the active business tenant
   app.use(createAuthenticate(deps));
   app.use(createTenantResolver(deps));
+  app.use(csrfGuard);
 
   // Signature-verified webhooks (public, raw body, no session required)
   app.use('/api/webhooks', createWebhooksRouter(deps));

@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from '../../components/ui';
+import { AUTH_URL, setSession } from '../../lib/api';
 
 export default function Login() {
   const router = useRouter();
@@ -13,12 +14,14 @@ export default function Login() {
   async function handleSubmit() {
     setError(null);
     try {
-      const res = await fetch('/api/auth/login', {
+      const res = await fetch(`${AUTH_URL}/auth/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, password }),
       });
       if (res.ok) {
+        const body = await res.json();
+        setSession('', body.data.csrfToken);
         router.push('/dashboard');
       } else {
         const data = await res.json();

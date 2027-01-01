@@ -6,16 +6,16 @@ This file is an honest account of what is implemented, tested, and verified in t
 
 - Prisma schema + initial migration applied to `yvonne_dev`; dev DB seeded with system roles and subscription plans.
 - Shared packages with unit tests: `@yvonne/database`, `@yvonne/validation`, `@yvonne/permissions`, `@yvonne/payroll-engine`, `@yvonne/agent-core`, `@yvonne/shared`, plus provider integration packages (nexaPOS, Gmail, Outlook, banking) — 16 test files / 106 tests pass via `npm run test:unit`.
-- API foundation tests (register/login/CSRF/duplicate handling, 7 tests), Gmail OAuth start/callback tests (3 tests) and webhook ingestion tests (signature verification, balanced journal creation, idempotent replay, 2 tests) pass against the `yvonne_test` database via `npm run test:api` (12/12 total).
+- API foundation tests (register/login/CSRF/duplicate handling, 7 tests), Gmail OAuth start/callback tests (3 tests), webhook ingestion tests (signature verification, balanced journal creation, idempotent replay, 2 tests), and voice API tests (capability catalog, env-gated realtime session, CSRF enforcement, voice tool execution, 4 tests) pass against the `yvonne_test` database via `npm run test:api` (16/16 total).
 - API route modules (typechecked): auth, organizations, accounting (journals, accounts, periods, reports), sales, purchases, expenses, payroll (employees, runs, approve), tax (rates, returns, compliance tasks), billing (plans, subscription, usage, payments), integrations (CRUD, encrypted credentials, webhook secret), audit, communications (email accounts, conversations, message send), voice (session create/list/get/end), assistant (turn, sessions, messages).
 - Worker: nexaPOS sync job processing, PENDING approval/request and invitation expiry, trialing → CANCELED transitions.
-- Web app: landing, login, register, app shell with 18 nav sections, dashboard, Yvonne chat (assistant turn), voice workspace (session list/create/end).
+- Voice workspace (`apps/web/src/app/voice/page.tsx`) implements the `@yvonne/voice` state machine, EN/Swahili selector, voice selector, transcript with approval notices, explicit microphone consent, WebRTC Realtime handshake via env-gated ephemeral sessions, and browser SpeechRecognition/SpeechSynthesis fallback. API endpoints: `/api/v1/voice/realtime-session`, `/api/v1/voice/tool-call`, `/api/v1/voice/tools`.
+- CSRF double-submit guard is mounted on cookie-authenticated mutations; the web login/register flow stores the CSRF token for the API client.
 
 ## Not verified / environment-gated
 
 - Live provider calls (OpenAI Realtime, Gmail/Outlook OAuth, nexaPOS, Stripe) require real credentials; they are wired through env-gated code paths and are **not** exercised in this environment.
 - OAuth start/callback flows for Gmail/Outlook (`/api/v1/communications/oauth/:provider/start` and `/callback`) are implemented with signed OAuth state and encrypted token storage; live provider token exchange is covered with a mocked fetch in tests.
-- Voice web UI microphone/WebRTC/Realtime ephemeral token flow is not implemented; only VoiceSession records are created via the API.
 - End-to-end tests against a real browser are not present.
 - Production deployment (Docker, CI pipeline) is not set up.
 

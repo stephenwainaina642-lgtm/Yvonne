@@ -52,7 +52,7 @@ async function processQueuedSyncJobs() {
 }
 
 async function processSyncJob(job: any) {
-  const { integration, businessId } = job;
+  const { integration, businessId: _businessId } = job;
   const { provider } = integration;
 
   if (provider === 'NEXAPOS') {
@@ -117,7 +117,7 @@ async function processNexaPosSync(job: any, integration: any) {
   }
 }
 
-async function processNexaPosSale(sale: any, integration: any) {
+async function processNexaPosSale(sale: any, _integration: any) {
   // Parse the sale event using the shared parser
   const parseResult = parseNexaPosSaleEvent(sale);
 
@@ -131,7 +131,7 @@ async function processNexaPosSale(sale: any, integration: any) {
   console.log(`📝 Processed nexaPOS sale ${parsedSale.saleId}`);
 }
 
-async function processStripeSync(job: any, integration: any) {
+async function processStripeSync(job: any, _integration: any) {
   console.log(`Processing Stripe sync job ${job.id}`);
 }
 

@@ -12,7 +12,6 @@ interface DashboardData {
 }
 
 export default function Dashboard() {
-  const router = useRouter();
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);

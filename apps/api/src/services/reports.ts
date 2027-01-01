@@ -11,7 +11,6 @@ import {
   isCashAccount,
   type AgingItem,
   type LedgerAccount,
-  type PostedEntry,
 } from '@yvonne/accounting-engine';
 import { Decimal, dec, roundLedger, parseDateOnly } from '@yvonne/shared';
 import { deriveFinancialSignals, type FinancialSignal } from '@yvonne/finance';
@@ -19,6 +18,7 @@ import type { TenantContext } from '../types';
 import { loadPostedEntries, toLedgerAccount, toPostedEntries, type JournalWithLines } from './accounting';
 
 type Db = PrismaClient | Prisma.TransactionClient;
+
 
 export function toDateOnlyUtc(value: string): Date {
   return parseDateOnly(value);
@@ -93,7 +93,7 @@ export async function cashPositionReport(db: Db, tenant: TenantContext, asOf?: s
 }
 
 export async function generalLedgerReport(db: Db, tenant: TenantContext, query: { accountId?: string; from?: string; to?: string }) {
-  const { accounts, ledgerAccounts } = await loadLedgerAccounts(db, tenant.businessId);
+  const { accounts, ledgerAccounts: _ledgerAccounts } = await loadLedgerAccounts(db, tenant.businessId);
   const to = query.to ? toDateOnlyUtc(query.to) : undefined;
   const from = query.from ? toDateOnlyUtc(query.from) : undefined;
   const entries = await loadPostedEntries(db, tenant.businessId, { to });

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { Prisma } from '@yvonne/database';
-import type { AgentToolContext, AgentToolDefinition, AgentToolResult } from '@yvonne/agent-core';
+import type { AgentToolDefinition, AgentToolResult } from '@yvonne/agent-core';
 import { Errors, dec, formatDateOnly, parseDateOnly, roundLedger } from '@yvonne/shared';
 import { dateOnlySchema, idSchema } from '@yvonne/validation';
 import type { AppDeps, TenantContext } from '../types';
@@ -8,14 +8,11 @@ import { createJournalEntry, postJournalEntry, closePeriod, loadAccounts } from 
 import {
   balanceSheetReport,
   cashPositionReport,
-  generalLedgerReport,
-  loadLedgerAccounts,
   monthToDateRange,
   payablesAging,
   profitAndLossReport,
   receivablesAging,
   trialBalanceReport,
-  resolveReportRange,
 } from './reports';
 import { postApprovedPayrollRun } from './payroll';
 import { sendApprovedEmail } from './email-send';

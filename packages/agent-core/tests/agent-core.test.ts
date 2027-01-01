@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { MockLanguageModelV1 } from 'ai/test';
 import { z } from 'zod';
 import {

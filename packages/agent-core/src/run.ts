@@ -2,7 +2,6 @@ import { generateText, tool, type LanguageModel, type ToolSet } from 'ai';
 import { formatDateOnly, parseDateOnly } from '@yvonne/shared';
 import {
   defaultMonthToDate,
-  defaultYearToDate,
   parseDraftJournalCommand,
   parseEmailCommand,
   resolvePeriodFromText,
@@ -323,7 +322,7 @@ function createModelTools(params: RunAgentParams, sink: ExecutedTool[]): ToolSet
   return Object.fromEntries(entries) as unknown as ToolSet;
 }
 
-function summarizeExecutions(executions: ExecutedTool[], ctx: AgentToolContext): string {
+function summarizeExecutions(executions: ExecutedTool[], _ctx: AgentToolContext): string {
   if (executions.length === 0) return '';
   const lines = executions.map((e) => {
     const tool = e.toolName;

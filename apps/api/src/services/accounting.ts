@@ -19,7 +19,6 @@ import type { TenantContext } from '../types';
 import { nextDocumentNumber } from './numbering';
 
 type Tx = Prisma.TransactionClient;
-type Db = Tx | { journalEntry: Tx['journalEntry']; account: Tx['account']; accountingPeriod: Tx['accountingPeriod']; journalLine: Tx['journalLine']; fiscalYear: Tx['fiscalYear'] };
 
 export type JournalWithLines = JournalEntry & { lines: JournalLine[] };
 

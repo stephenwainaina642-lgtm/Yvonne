@@ -1,4 +1,4 @@
-import { describe, it, beforeEach, afterEach, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, afterEach, expect, beforeAll, afterAll } from 'vitest';
 import { PrismaClient } from '@yvonne/database';
 import { createApp } from '../src/app';
 import { createTestApp, truncateDatabase } from '../vitest.setup';
@@ -126,7 +126,7 @@ describe('API Foundation', () => {
         });
 
       // Create organization without CSRF should fail or succeed depending on route
-      const res = await api()
+      await api()
         .post('/api/v1/organizations')
         .send({
           name: 'CSRF Test Org',

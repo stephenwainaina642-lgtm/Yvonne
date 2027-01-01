@@ -12,7 +12,7 @@ This file is an honest account of what is implemented, tested, and verified in t
 - Approvals API: `/api/v1/approvals` (list/get, decide with self-approval guard, policy list/upsert, policy simulation).
 - Communications additions: draft CRUD (`/drafts`), deterministic rule-based classification (`/messages/:id/classify`), inbox sync endpoint (`/email-accounts/:id/sync`) using stored encrypted OAuth tokens (Gmail/Outlook). Live sync requires real connected accounts.
 - Integrations additions: accounting mapping list/upsert per integration (`/:id/mappings`) backed by `AccountingMapping`/service validation.
-- Route normalization: removed double-prefixed paths for integrations/billing/tax/payroll/audit/expenses/organizations routers (mounted prefix + relative route).
+- Route normalization: removed double-prefixed paths for integrations/billing/tax/payroll/audit/expenses/organizations routers (mounted prefix + relative route). Accounting remains mounted at `/businesses` with mixed internal paths (`/accounts`, `/journals`, `/periods`, `/reports/*`, `/businesses/*`).
 - Voice workspace (`apps/web/src/app/voice/page.tsx`) implements the `@yvonne/voice` state machine, EN/Swahili selector, voice selector, transcript with approval notices, explicit microphone consent, WebRTC Realtime handshake via env-gated ephemeral sessions, and browser SpeechRecognition/SpeechSynthesis fallback. API endpoints: `/api/v1/voice/realtime-session`, `/api/v1/voice/tool-call`, `/api/v1/voice/tools`.
 - CSRF double-submit guard is mounted on cookie-authenticated mutations; the web login/register flow stores the CSRF token for the API client.
 
@@ -20,7 +20,7 @@ This file is an honest account of what is implemented, tested, and verified in t
 
 - Live provider calls (OpenAI Realtime, Gmail/Outlook OAuth, nexaPOS, Stripe) require real credentials; they are wired through env-gated code paths and are **not** exercised in this environment.
 - OAuth start/callback flows for Gmail/Outlook (`/api/v1/communications/oauth/:provider/start` and `/callback`) are implemented with signed OAuth state and encrypted token storage; live provider token exchange is covered with a mocked fetch in tests.
-- The app shell renders 18 navigation links, but only `/` (landing), `/login`, `/register`, `/dashboard`, `/chat` and `/voice` have pages; the remaining links (invoices, bills, approvals, etc.) have working API routes but no dedicated web pages yet.
+- Web app now has functional pages for all current nav sections (dashboard, customers, suppliers, invoices, bills, journals, accounts, reports, banking, documents, approvals, payroll, tax, integrations, communications, members, billing, audit) plus landing/login/register/chat/voice. Most pages are read/list views wired to existing APIs; banking/documents are honest placeholders (no fake data). Create/edit flows are still incomplete for many modules.
 - Production deployment (Docker, CI pipeline) is not set up.
 
 ## Environment problems encountered and resolved

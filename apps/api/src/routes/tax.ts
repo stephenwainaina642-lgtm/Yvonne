@@ -14,7 +14,7 @@ export function createTaxRouter(deps: AppDeps): Router {
   // ── Tax Rates ────────────────────────────────────────────────────────────────
 
   router.get(
-    '/tax/rates',
+    '/rates',
     requirePermission('tax:read'),
     asyncHandler(async (req: Request, res: Response) => {
       const tenant = getTenant(req);
@@ -27,7 +27,7 @@ export function createTaxRouter(deps: AppDeps): Router {
   );
 
   router.post(
-    '/tax/rates',
+    '/rates',
     requirePermission('tax:manage'),
     asyncHandler(async (req: Request, res: Response) => {
       const tenant = getTenant(req);
@@ -71,7 +71,7 @@ export function createTaxRouter(deps: AppDeps): Router {
   // ── Tax Returns ─────────────────────────────────────────────────────────────
 
   router.get(
-    '/tax/returns',
+    '/returns',
     requirePermission('tax:read'),
     asyncHandler(async (req: Request, res: Response) => {
       const tenant = getTenant(req);
@@ -84,7 +84,7 @@ export function createTaxRouter(deps: AppDeps): Router {
   );
 
   router.post(
-    '/tax/returns',
+    '/returns',
     requirePermission('tax:manage'),
     asyncHandler(async (req: Request, res: Response) => {
       const tenant = getTenant(req);
@@ -129,7 +129,7 @@ export function createTaxRouter(deps: AppDeps): Router {
   // ── Compliance Tasks ─────────────────────────────────────────────────────────
 
   router.get(
-    '/tax/compliance-tasks',
+    '/compliance-tasks',
     requirePermission('tax:read'),
     asyncHandler(async (req: Request, res: Response) => {
       const tenant = getTenant(req);
@@ -142,7 +142,7 @@ export function createTaxRouter(deps: AppDeps): Router {
   );
 
   router.patch(
-    '/tax/compliance-tasks/:taskId',
+    '/compliance-tasks/:taskId',
     requirePermission('tax:manage'),
     asyncHandler(async (req: Request, res: Response) => {
       const tenant = getTenant(req);

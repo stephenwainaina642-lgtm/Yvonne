@@ -14,7 +14,7 @@ export function createBillingRouter(deps: AppDeps): Router {
   // ── Plans ──────────────────────────────────────────────────────────────────
 
   router.get(
-    '/billing/plans',
+    '/plans',
     requirePermission('billing:read'),
     asyncHandler(async (req: Request, res: Response) => {
       const plans = await deps.prisma.subscriptionPlan.findMany({
@@ -27,7 +27,7 @@ export function createBillingRouter(deps: AppDeps): Router {
   // ── Subscription (current for organization) ─────────────────────────────────
 
   router.get(
-    '/billing/subscription',
+    '/subscription',
     requirePermission('billing:read'),
     asyncHandler(async (req: Request, res: Response) => {
       const tenant = getTenant(req);
@@ -45,7 +45,7 @@ export function createBillingRouter(deps: AppDeps): Router {
   );
 
   router.post(
-    '/billing/subscription',
+    '/subscription',
     requirePermission('billing:manage'),
     asyncHandler(async (req: Request, res: Response) => {
       const tenant = getTenant(req);
@@ -93,7 +93,7 @@ export function createBillingRouter(deps: AppDeps): Router {
   // ── Usage ──────────────────────────────────────────────────────────────────
 
   router.get(
-    '/billing/usage',
+    '/usage',
     requirePermission('billing:read'),
     asyncHandler(async (req: Request, res: Response) => {
       const tenant = getTenant(req);
@@ -108,7 +108,7 @@ export function createBillingRouter(deps: AppDeps): Router {
   // ── Payment Records ─────────────────────────────────────────────────────────
 
   router.get(
-    '/billing/payments',
+    '/payments',
     requirePermission('billing:read'),
     asyncHandler(async (req: Request, res: Response) => {
       const tenant = getTenant(req);

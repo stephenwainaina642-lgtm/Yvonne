@@ -63,7 +63,7 @@ export function createExpensesRouter(deps: AppDeps): Router {
   const router = Router();
 
   router.get(
-    '/expenses',
+    '/',
     requirePermission('expenses:read'),
     asyncHandler(async (req: Request, res: Response) => {
       const tenant = getTenant(req);
@@ -92,7 +92,7 @@ export function createExpensesRouter(deps: AppDeps): Router {
   );
 
   router.get(
-    '/expenses/:expenseId',
+    '/:expenseId',
     requirePermission('expenses:read'),
     asyncHandler(async (req: Request, res: Response) => {
       const tenant = getTenant(req);
@@ -109,7 +109,7 @@ export function createExpensesRouter(deps: AppDeps): Router {
   );
 
   router.post(
-    '/expenses',
+    '/',
     requirePermission('expenses:create'),
     asyncHandler(async (req: Request, res: Response) => {
       const tenant = getTenant(req);
@@ -149,7 +149,7 @@ export function createExpensesRouter(deps: AppDeps): Router {
   );
 
   router.post(
-    '/expenses/:expenseId/submit',
+    '/:expenseId/submit',
     requirePermission('expenses:create'),
     asyncHandler(async (req: Request, res: Response) => {
       const tenant = getTenant(req);
@@ -170,7 +170,7 @@ export function createExpensesRouter(deps: AppDeps): Router {
   // Quick "approve & post" endpoint: a user with expenses:approve (and approver rights) can decide
   // the pending expense.post approval request directly from the expense screen.
   router.post(
-    '/expenses/:expenseId/approve',
+    '/:expenseId/approve',
     requirePermission('expenses:approve'),
     asyncHandler(async (req: Request, res: Response) => {
       const tenant = getTenant(req);

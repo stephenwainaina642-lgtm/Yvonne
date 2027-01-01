@@ -11,7 +11,7 @@ export function createAuditRouter(deps: AppDeps): Router {
   const router = Router();
 
   router.get(
-    '/audit/logs',
+    '/logs',
     requirePermission('audit:read'),
     asyncHandler(async (req: Request, res: Response) => {
       const query = validateBody(
@@ -38,7 +38,7 @@ export function createAuditRouter(deps: AppDeps): Router {
   );
 
   router.get(
-    '/audit/security-events',
+    '/security-events',
     requirePermission('audit:read'),
     asyncHandler(async (req: Request, res: Response) => {
       const tenant = getTenant(req);

@@ -26,7 +26,7 @@ export function createOrganizationsRouter(deps: AppDeps): Router {
   const router = Router();
 
   router.post(
-    '/organizations',
+    '/',
     asyncHandler(async (req: Request, res: Response) => {
       const input = parse(createOrganizationSchema, req.body);
       if (!req.auth || req.auth.kind !== 'session') throw Errors.forbidden('Creating an organization requires a user session');
@@ -63,7 +63,7 @@ export function createOrganizationsRouter(deps: AppDeps): Router {
   );
 
   router.get(
-    '/organizations',
+    '/',
     asyncHandler(async (req: Request, res: Response) => {
       if (req.auth?.kind === 'api_token') {
         const organization = await deps.prisma.organization.findUnique({ where: { id: req.auth.organizationId } });
@@ -91,7 +91,7 @@ export function createOrganizationsRouter(deps: AppDeps): Router {
   );
 
   router.get(
-    '/organizations/:orgId',
+    '/:orgId',
     asyncHandler(async (req: Request, res: Response) => {
       const ctx = await requireOrgAccess(deps, req, String(req.params.orgId), 'organization:read');
       const [organization, subscription, counts] = await Promise.all([
@@ -115,7 +115,7 @@ export function createOrganizationsRouter(deps: AppDeps): Router {
   );
 
   router.patch(
-    '/organizations/:orgId',
+    '/:orgId',
     asyncHandler(async (req: Request, res: Response) => {
       const orgId = String(req.params.orgId);
       const ctx = await requireOrgAccess(deps, req, orgId, 'organization:update');
@@ -142,7 +142,7 @@ export function createOrganizationsRouter(deps: AppDeps): Router {
   // ── Members ────────────────────────────────────────────────────────────────
 
   router.get(
-    '/organizations/:orgId/members',
+    '/:orgId/members',
     asyncHandler(async (req: Request, res: Response) => {
       const orgId = String(req.params.orgId);
       await requireOrgAccess(deps, req, orgId, 'members:read');
@@ -176,7 +176,7 @@ export function createOrganizationsRouter(deps: AppDeps): Router {
   );
 
   router.patch(
-    '/organizations/:orgId/members/:memberId',
+    '/:orgId/members/:memberId',
     asyncHandler(async (req: Request, res: Response) => {
       const orgId = String(req.params.orgId);
       const memberId = String(req.params.memberId);
@@ -265,7 +265,7 @@ export function createOrganizationsRouter(deps: AppDeps): Router {
   // ── Invitations ────────────────────────────────────────────────────────────
 
   router.get(
-    '/organizations/:orgId/invitations',
+    '/:orgId/invitations',
     asyncHandler(async (req: Request, res: Response) => {
       const orgId = String(req.params.orgId);
       await requireOrgAccess(deps, req, orgId, 'members:read');
@@ -294,7 +294,7 @@ export function createOrganizationsRouter(deps: AppDeps): Router {
   );
 
   router.post(
-    '/organizations/:orgId/invitations',
+    '/:orgId/invitations',
     asyncHandler(async (req: Request, res: Response) => {
       const orgId = String(req.params.orgId);
       const ctx = await requireOrgAccess(deps, req, orgId, 'members:invite');
@@ -365,7 +365,7 @@ export function createOrganizationsRouter(deps: AppDeps): Router {
   );
 
   router.post(
-    '/organizations/:orgId/invitations/:invitationId/revoke',
+    '/:orgId/invitations/:invitationId/revoke',
     asyncHandler(async (req: Request, res: Response) => {
       const orgId = String(req.params.orgId);
       const invitationId = String(req.params.invitationId);

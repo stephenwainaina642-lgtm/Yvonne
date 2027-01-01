@@ -16,7 +16,7 @@ export function createPayrollRouter(deps: AppDeps): Router {
   // ── Employees ───────────────────────────────────────────────────────────────
 
   router.get(
-    '/payroll/employees',
+    '/employees',
     requirePermission('payroll:read'),
     asyncHandler(async (req: Request, res: Response) => {
       const tenant = getTenant(req);
@@ -29,7 +29,7 @@ export function createPayrollRouter(deps: AppDeps): Router {
   );
 
   router.post(
-    '/payroll/employees',
+    '/employees',
     requirePermission('payroll:manage'),
     asyncHandler(async (req: Request, res: Response) => {
       const tenant = getTenant(req);
@@ -93,7 +93,7 @@ export function createPayrollRouter(deps: AppDeps): Router {
   );
 
   router.get(
-    '/payroll/employees/:employeeId',
+    '/employees/:employeeId',
     requirePermission('payroll:read'),
     asyncHandler(async (req: Request, res: Response) => {
       const tenant = getTenant(req);
@@ -109,7 +109,7 @@ export function createPayrollRouter(deps: AppDeps): Router {
   // ── Payroll Runs ────────────────────────────────────────────────────────────
 
   router.get(
-    '/payroll/runs',
+    '/runs',
     requirePermission('payroll:read'),
     asyncHandler(async (req: Request, res: Response) => {
       const tenant = getTenant(req);
@@ -125,7 +125,7 @@ export function createPayrollRouter(deps: AppDeps): Router {
   );
 
   router.post(
-    '/payroll/runs',
+    '/runs',
     requirePermission('payroll:create'),
     asyncHandler(async (req: Request, res: Response) => {
       const tenant = getTenant(req);
@@ -169,7 +169,7 @@ export function createPayrollRouter(deps: AppDeps): Router {
 
   // Approve a payroll run → class C action "payroll.approve"
   router.post(
-    '/payroll/runs/:runId/approve',
+    '/runs/:runId/approve',
     requirePermission('payroll:approve'),
     asyncHandler(async (req: Request, res: Response) => {
       const tenant = getTenant(req);

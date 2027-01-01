@@ -16,7 +16,7 @@ let prisma: PrismaClient | null = null;
 /**
  * Creates a fresh app instance with test database and seeded reference data.
  */
-export async function createTestApp() {
+export async function createTestApp(options?: { config?: Record<string, unknown>; fetchImpl?: typeof fetch }) {
   // Use test database URL
   const databaseUrl =
     process.env.DATABASE_URL_TEST ??
@@ -45,7 +45,9 @@ export async function createTestApp() {
         auth: { windowMs: 900000, max: 10 },
       },
       appUrl: 'http://localhost:3000',
+      ...(options?.config ?? {}),
     },
+    fetchImpl: options?.fetchImpl,
   };
 
   return { app: createApp(deps), prisma };

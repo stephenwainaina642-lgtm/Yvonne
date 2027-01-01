@@ -130,13 +130,12 @@ export async function createSessionForUser(
   user: Pick<User, 'id'>,
   meta: { organizationId: string; ipAddress?: string | null; userAgent?: string | null },
 ): Promise<{ token: string; sessionId: string; csrfToken: string; expiresAt: Date; cookieOptions: Record<string, unknown>; csrfCookieOptions: Record<string, unknown> }> {
-  const token = generateToken(32);
   const csrfToken = generateToken(24);
   const expiresAt = new Date(Date.now() + config.sessionTtlDays * 24 * 60 * 60 * 1000);
   const session = await tx.session.create({
     data: {
       userId: user.id,
-      tokenHash: hashToken(token),
+      tokenHash: hashToken(generateToken(32)), // replaced with the JWT hash below
       expiresAt,
       ipAddress: meta.ipAddress ?? null,
       userAgent: meta.userAgent ?? null,
@@ -147,6 +146,12 @@ export async function createSessionForUser(
     config.sessionJwtSecret,
     `${config.sessionTtlDays}d`,
   );
+  // Store the hash of the actual cookie token so revocation checks in
+  // createAuthenticate can match it on every request.
+  await tx.session.update({
+    where: { id: session.id },
+    data: { tokenHash: hashToken(jwt) },
+  });
   const maxAge = config.sessionTtlDays * 24 * 60 * 60 * 1000;
   const cookieOptions = {
     httpOnly: true,

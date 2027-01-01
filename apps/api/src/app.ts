@@ -76,11 +76,9 @@ export function createApp(deps: AppDeps) {
   // Cookie parsing for sessions + CSRF
   app.use(cookieParser());
 
-  // Tenant resolver - sets req.tenant and req.auth
-  app.use(createTenantResolver(deps));
-
-  // Authenticate session / API token
+  // Authenticate session / API token first, then resolve the active business tenant
   app.use(createAuthenticate(deps));
+  app.use(createTenantResolver(deps));
 
   // Signature-verified webhooks (public, raw body, no session required)
   app.use('/api/webhooks', createWebhooksRouter(deps));
@@ -111,7 +109,7 @@ export function createApp(deps: AppDeps) {
 
   // Error handlers (must be after all routes)
   app.use(notFoundHandler);
-  app.use(createErrorHandler);
+  app.use(createErrorHandler());
 
   return app;
 }

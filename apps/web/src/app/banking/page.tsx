@@ -1,21 +1,56 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { apiGet } from '../../lib/api';
+import { apiGet, apiPost } from '../../lib/api';
 
 export default function BankingPage() {
   const [accounts, setAccounts] = useState<any[]>([]);
+  const [glAccounts, setGlAccounts] = useState<any[]>([]);
   const [txns, setTxns] = useState<any[]>([]);
   const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
-    Promise.all([apiGet<any[]>('/banking/accounts'), apiGet<any[]>('/banking/transactions')])
-      .then(([a, t]) => { setAccounts(Array.isArray(a.data) ? a.data : []); setTxns(Array.isArray(t.data) ? t.data : []); })
-      .catch((e) => setError(e.message));
-  }, []);
+  const [saving, setSaving] = useState(false);
+  const [name, setName] = useState('');
+  const [bankName, setBankName] = useState('');
+  const [masked, setMasked] = useState('');
+  const [currency, setCurrency] = useState('KES');
+  const [glAccountId, setGlAccountId] = useState('');
+
+  async function load() {
+    try {
+      const [a, t, g] = await Promise.all([apiGet<any[]>('/banking/accounts'), apiGet<any[]>('/banking/transactions'), apiGet<any>('/businesses/accounts')]);
+      setAccounts(Array.isArray(a.data) ? a.data : []);
+      setTxns(Array.isArray(t.data) ? t.data : []);
+      const all = Array.isArray(g.data) ? g.data : (g.data as any)?.accounts ?? [];
+      const cash = all.filter((x:any)=>x.type==='ASSET');
+      setGlAccounts(cash);
+      if (!glAccountId && cash[0]?.id) setGlAccountId(cash[0].id);
+    } catch (e:any) { setError(e.message); }
+  }
+  useEffect(() => { void load(); }, []);
+
+  async function create(e: React.FormEvent) {
+    e.preventDefault(); setSaving(true); setError(null);
+    try {
+      await apiPost('/banking/accounts', { name, bankName, accountNumberMasked: masked, currency, glAccountId, openingBalance: 0 });
+      setName(''); setBankName(''); setMasked('');
+      await load();
+    } catch (e:any) { setError(e.message); } finally { setSaving(false); }
+  }
+
   return (
     <div>
       <h1 className="text-2xl font-bold mb-4">Banking</h1>
-      <p className="text-sm text-gray-600 mb-4">Bank accounts and imported transactions (read-only). No balances/transactions are fabricated; reconciliation UI is not yet implemented.</p>
+      <p className="text-sm text-gray-600 mb-4">Bank accounts and imported transactions. No balances/transactions are fabricated; reconciliation UI is not yet implemented.</p>
       {error && <p className="text-red-600 text-sm mb-3">{error}</p>}
+      <h2 className="font-semibold mb-2">Add bank account</h2>
+      <form onSubmit={create} className="border rounded bg-white p-4 mb-6 grid gap-3 md:grid-cols-3">
+        <input className="border rounded px-3 py-2" placeholder="Account name *" value={name} onChange={(e)=>setName(e.target.value)} required />
+        <input className="border rounded px-3 py-2" placeholder="Bank name *" value={bankName} onChange={(e)=>setBankName(e.target.value)} required />
+        <input className="border rounded px-3 py-2" placeholder="Masked number (e.g. ****1234) *" value={masked} onChange={(e)=>setMasked(e.target.value)} required />
+        <input className="border rounded px-3 py-2" placeholder="Currency" value={currency} onChange={(e)=>setCurrency(e.target.value)} />
+        <label className="text-sm md:col-span-2">GL account (asset)<select className="border rounded px-3 py-2 w-full" value={glAccountId} onChange={(e)=>setGlAccountId(e.target.value)} required><option value="">Select GL account</option>{glAccounts.map((a:any)=><option key={a.id} value={a.id}>{a.code} - {a.name}</option>)}</select></label>
+        <div className="md:col-span-3"><button disabled={saving} className="px-4 py-2 bg-blue-600 text-white rounded disabled:opacity-50">{saving ? 'Saving…' : 'Add bank account'}</button></div>
+      </form>
+
       <h2 className="font-semibold mb-2">Accounts</h2>
       <div className="border rounded bg-white overflow-hidden mb-6"><table className="w-full text-sm"><thead className="bg-gray-50 text-left"><tr><th className="p-2">Name</th><th className="p-2">Bank</th><th className="p-2">Currency</th><th className="p-2">Active</th></tr></thead>
         <tbody>{accounts.map((a:any)=>(<tr key={a.id} className="border-t"><td className="p-2">{a.name}</td><td className="p-2">{a.bankName}</td><td className="p-2">{a.currency}</td><td className="p-2">{a.isActive ? 'Yes' : 'No'}</td></tr>))}</tbody></table>{accounts.length===0 && <p className="p-4 text-gray-500">No bank accounts.</p>}</div>

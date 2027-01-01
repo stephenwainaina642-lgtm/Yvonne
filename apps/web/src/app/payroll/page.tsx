@@ -10,6 +10,11 @@ export default function PayrollPage() {
   const [periodStart, setPeriodStart] = useState(new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString().slice(0,10));
   const [periodEnd, setPeriodEnd] = useState(new Date().toISOString().slice(0,10));
   const [payDate, setPayDate] = useState(new Date().toISOString().slice(0,10));
+  const [empNo, setEmpNo] = useState('');
+  const [firstName, setFirstName] = useState('');
+  const [lastName, setLastName] = useState('');
+  const [position, setPosition] = useState('');
+  const [salary, setSalary] = useState('0');
 
   async function load() {
     try {
@@ -31,10 +36,27 @@ export default function PayrollPage() {
     catch (err:any) { setError(err.message); } finally { setSaving(false); }
   }
 
+  async function createEmployee(e: React.FormEvent) {
+    e.preventDefault(); setSaving(true); setError(null);
+    try {
+      await apiPost('/payroll/employees', { employeeNumber: empNo, firstName, lastName, position, hireDate: new Date().toISOString().slice(0,10), baseSalary: Number(salary), payFrequency: 'MONTHLY' });
+      setEmpNo(''); setFirstName(''); setLastName(''); setPosition(''); setSalary('0');
+      await load();
+    } catch (err:any) { setError(err.message); } finally { setSaving(false); }
+  }
+
   return (
     <div>
       <h1 className="text-2xl font-bold mb-4">Payroll</h1>
       {error && <p className="text-red-600 text-sm mb-3">{error}</p>}
+      <h2 className="font-semibold mb-2">Add employee</h2>
+      <form onSubmit={createEmployee} className="border rounded bg-white p-4 mb-4 grid gap-3 md:grid-cols-5">
+        <input className="border rounded px-3 py-2" placeholder="Employee no. *" value={empNo} onChange={(e)=>setEmpNo(e.target.value)} required />
+        <input className="border rounded px-3 py-2" placeholder="First name *" value={firstName} onChange={(e)=>setFirstName(e.target.value)} required />
+        <input className="border rounded px-3 py-2" placeholder="Last name *" value={lastName} onChange={(e)=>setLastName(e.target.value)} required />
+        <input className="border rounded px-3 py-2" placeholder="Position *" value={position} onChange={(e)=>setPosition(e.target.value)} required />
+        <div className="flex gap-2"><input className="border rounded px-3 py-2 w-full" placeholder="Base salary" value={salary} onChange={(e)=>setSalary(e.target.value)} required /><button disabled={saving} className="px-3 py-2 bg-blue-600 text-white rounded">Add</button></div>
+      </form>
       <h2 className="font-semibold mb-2">Employees</h2>
       <div className="border rounded bg-white mb-6 overflow-hidden"><table className="w-full text-sm"><thead className="bg-gray-50 text-left"><tr><th className="p-2">Name</th><th className="p-2">Status</th><th className="p-2">Base salary</th></tr></thead><tbody>{employees.map((e:any)=>(<tr key={e.id} className="border-t"><td className="p-2">{e.firstName} {e.lastName}</td><td className="p-2">{e.status}</td><td className="p-2">{e.baseSalary ?? ''}</td></tr>))}</tbody></table>{employees.length===0 && <p className="p-4 text-gray-500">No employees.</p>}</div>
 

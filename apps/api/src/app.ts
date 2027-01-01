@@ -26,6 +26,7 @@ import { createAuditRouter } from './routes/audit';
 import { createCommunicationsRouter } from './routes/communications';
 import { createVoiceRouter } from './routes/voice';
 import { createAssistantRouter } from './routes/assistant';
+import { createWebhooksRouter } from './routes/webhooks';
 
 export interface AppDeps {
   prisma: PrismaClient;
@@ -80,6 +81,9 @@ export function createApp(deps: AppDeps) {
 
   // Authenticate session / API token
   app.use(createAuthenticate(deps));
+
+  // Signature-verified webhooks (public, raw body, no session required)
+  app.use('/api/webhooks', createWebhooksRouter(deps));
 
   // Public routes (no auth required): register, login, invitation accept
   app.use('/api', createPublicAuthRouter(deps));

@@ -18,7 +18,10 @@ let prisma: PrismaClient | null = null;
  */
 export async function createTestApp() {
   // Use test database URL
-  const databaseUrl = process.env.DATABASE_URL_TEST ?? 'postgresql://yvonne:yvonne_local_dev@127.0.0.1:5432/yvonne_test';
+  const databaseUrl =
+    process.env.DATABASE_URL_TEST ??
+    process.env.TEST_DATABASE_URL ??
+    'postgresql://yvonne:yvonne_local_dev@127.0.0.1:5432/yvonne_test';
 
   prisma = new PrismaClient({ datasourceUrl: databaseUrl });
   await prisma.$connect();
@@ -33,6 +36,7 @@ export async function createTestApp() {
     config: {
       sessionTtlDays: 30,
       sessionJwtSecret: process.env.SESSION_JWT_SECRET ?? 'test-session-secret',
+      encryptionKey: process.env.ENCRYPTION_KEY ?? 'test-encryption-key',
       corsOrigins: ['http://localhost:3000'],
       cookieSecure: false,
       cookieDomain: null,

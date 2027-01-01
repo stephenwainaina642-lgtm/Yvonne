@@ -19,6 +19,7 @@ import {
   buildMicrosoftAuthUrl,
   buildMicrosoftTokenRequest,
   createOAuthState,
+  decryptSecret,
   encryptSecret,
   getGmailConfig,
   getMicrosoftConfig,
@@ -26,8 +27,8 @@ import {
   normalizeMicrosoftTokens,
   verifyOAuthState,
 } from '@yvonne/email';
-import { getGmailProfile } from '@yvonne/integration-gmail';
-import { getOutlookProfile } from '@yvonne/integration-microsoft';
+import { getGmailProfile, parseGmailMessage } from '@yvonne/integration-gmail';
+import { getOutlookProfile, listOutlookMessages } from '@yvonne/integration-microsoft';
 
 type OAuthProviderParam = 'gmail' | 'outlook';
 
@@ -311,5 +312,251 @@ export function createCommunicationsRouter(deps: AppDeps): Router {
     }),
   );
 
+  // ── Drafts ─────────────────────────────────────────────────────────────────
+
+  router.get(
+    '/drafts',
+    requirePermission('communications:read'),
+    asyncHandler(async (req: Request, res: Response) => {
+      const tenant = getTenant(req);
+      const drafts = await deps.prisma.emailMessage.findMany({
+        where: { conversation: { businessId: tenant.businessId }, draftStatus: { in: ['DRAFT', 'PENDING_APPROVAL'] } },
+        orderBy: { createdAt: 'desc' },
+        take: 100,
+        include: { conversation: { select: { subject: true, counterpartyEmail: true } } },
+      });
+      res.json({ data: drafts });
+    }),
+  );
+
+  router.post(
+    '/drafts',
+    requirePermission('communications:draft'),
+    asyncHandler(async (req: Request, res: Response) => {
+      const tenant = getTenant(req);
+      const input = validateBody(
+        z.object({
+          emailAccountId: z.string().cuid(),
+          toAddresses: z.array(z.string().email()).min(1),
+          ccAddresses: z.array(z.string().email()).default([]),
+          subject: z.string().trim().min(1).max(500),
+          bodyText: z.string().trim().min(1).max(20000),
+          conversationId: z.string().cuid().optional(),
+        }),
+        req.body,
+      );
+      const account = await deps.prisma.emailAccount.findFirst({ where: { id: input.emailAccountId, organizationId: tenant.organizationId } });
+      if (!account) throw Errors.notFound('Email account');
+      const draft = await deps.prisma.$transaction(async (tx) => {
+        const conversation = input.conversationId
+          ? await tx.conversation.findFirst({ where: { id: input.conversationId, businessId: tenant.businessId } })
+          : null;
+        const conv =
+          conversation ??
+          (await tx.conversation.create({
+            data: {
+              businessId: tenant.businessId,
+              emailAccountId: account.id,
+              subject: input.subject,
+              counterpartyEmail: input.toAddresses[0]!,
+              lastMessageAt: new Date(),
+            },
+          }));
+        const msg = await tx.emailMessage.create({
+          data: {
+            conversationId: conv.id,
+            emailAccountId: account.id,
+            direction: 'OUTBOUND',
+            fromAddress: account.emailAddress,
+            toAddresses: input.toAddresses,
+            ccAddresses: input.ccAddresses,
+            subject: input.subject,
+            bodyText: input.bodyText,
+            draftBody: input.bodyText,
+            receivedAt: new Date(),
+            classification: 'UNCLASSIFIED',
+            draftStatus: 'DRAFT',
+          },
+        });
+        await recordAudit(tx, {
+          organizationId: tenant.organizationId,
+          businessId: tenant.businessId,
+          actorType: tenant.actorType,
+          actorId: tenant.actorId,
+          action: 'email.draft_created',
+          entityType: 'EmailMessage',
+          entityId: msg.id,
+          after: { to: input.toAddresses, subject: input.subject },
+        });
+        return msg;
+      });
+      res.status(201).json({ data: { draft } });
+    }),
+  );
+
+  router.patch(
+    '/drafts/:id',
+    requirePermission('communications:draft'),
+    asyncHandler(async (req: Request, res: Response) => {
+      const tenant = getTenant(req);
+      const id = z.string().cuid().parse(req.params.id);
+      const input = validateBody(
+        z.object({
+          toAddresses: z.array(z.string().email()).min(1).optional(),
+          ccAddresses: z.array(z.string().email()).optional(),
+          subject: z.string().trim().min(1).max(500).optional(),
+          bodyText: z.string().trim().min(1).max(20000).optional(),
+        }),
+        req.body,
+      );
+      const existing = await deps.prisma.emailMessage.findFirst({
+        where: { id, conversation: { businessId: tenant.businessId }, direction: 'OUTBOUND', draftStatus: { in: ['DRAFT', 'PENDING_APPROVAL'] } },
+      });
+      if (!existing) throw Errors.notFound('Draft');
+      const updated = await deps.prisma.emailMessage.update({
+        where: { id: existing.id },
+        data: {
+          ...(input.toAddresses ? { toAddresses: input.toAddresses } : {}),
+          ...(input.ccAddresses ? { ccAddresses: input.ccAddresses } : {}),
+          ...(input.subject ? { subject: input.subject } : {}),
+          ...(input.bodyText ? { bodyText: input.bodyText, draftBody: input.bodyText } : {}),
+        },
+      });
+      res.json({ data: { draft: updated } });
+    }),
+  );
+
+  // ── Classification (deterministic rules) ──────────────────────────────────
+
+  router.post(
+    '/messages/:id/classify',
+    requirePermission('communications:read'),
+    asyncHandler(async (req: Request, res: Response) => {
+      const tenant = getTenant(req);
+      const id = z.string().cuid().parse(req.params.id);
+      const msg = await deps.prisma.emailMessage.findFirst({
+        where: { id, conversation: { businessId: tenant.businessId } },
+      });
+      if (!msg) throw Errors.notFound('Email message');
+      const { classification, confidence, requiresAction } = classifyEmail(msg.subject, msg.bodyText ?? msg.snippet ?? '');
+      const updated = await deps.prisma.emailMessage.update({
+        where: { id: msg.id },
+        data: { classification, classificationConfidence: confidence, requiresAction },
+      });
+      res.json({ data: { message: updated } });
+    }),
+  );
+
+  // ── Inbox sync (uses stored OAuth tokens when available) ───────────────────
+
+  router.post(
+    '/email-accounts/:id/sync',
+    requirePermission('communications:sync'),
+    asyncHandler(async (req: Request, res: Response) => {
+      const tenant = getTenant(req);
+      const id = z.string().cuid().parse(req.params.id);
+      const account = await deps.prisma.emailAccount.findFirst({ where: { id, organizationId: tenant.organizationId } });
+      if (!account) throw Errors.notFound('Email account');
+      if (account.status !== 'CONNECTED') throw Errors.conflict('Email account is not connected');
+      const accountWithCreds = await deps.prisma.emailAccount.findUnique({
+        where: { id: account.id },
+        select: { encryptedCredentials: true },
+      });
+      const credsJson = accountWithCreds?.encryptedCredentials
+        ? decryptSecret(accountWithCreds.encryptedCredentials, deps.config.encryptionKey)
+        : null;
+      let accessToken: string | null = null;
+      if (credsJson) {
+        try {
+          accessToken = (JSON.parse(credsJson) as { accessToken?: string }).accessToken ?? null;
+        } catch {
+          accessToken = null;
+        }
+      }
+      if (!accessToken) {
+        throw Errors.notConfigured(`${account.provider} access token (reconnect the account)`);
+      }
+      const fetchImpl = deps.fetchImpl ?? fetch;
+      let parsed: Array<import('@yvonne/integration-gmail').ParsedEmail> = [];
+      if (account.provider === 'OUTLOOK') {
+        parsed = await listOutlookMessages(accessToken, { top: 25 }, fetchImpl);
+      } else if (account.provider === 'GMAIL') {
+        const listRes = await fetchImpl('https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=25', {
+          headers: { Authorization: `Bearer ${accessToken}` },
+        });
+        if (!listRes.ok) throw Errors.unprocessable(`Gmail sync failed (${listRes.status})`, 'GMAIL_SYNC_FAILED');
+        const listData = (await listRes.json()) as { messages?: Array<{ id: string }> };
+        const ids = (listData.messages ?? []).slice(0, 25).map((m) => m.id);
+        for (const msgId of ids) {
+          const msgRes = await fetchImpl(`https://gmail.googleapis.com/gmail/v1/users/me/messages/${encodeURIComponent(msgId)}?format=full`, {
+            headers: { Authorization: `Bearer ${accessToken}` },
+          });
+          if (!msgRes.ok) continue;
+          const resource = (await msgRes.json()) as import('@yvonne/integration-gmail').GmailMessageResource;
+          parsed.push(parseGmailMessage(resource));
+        }
+      } else {
+        throw Errors.unprocessable(`Inbox sync is not implemented for provider ${account.provider}`, 'SYNC_NOT_SUPPORTED');
+      }
+
+      let created = 0;
+      for (const msg of parsed) {
+        const existing = await deps.prisma.emailMessage.findFirst({
+          where: { emailAccountId: account.id, providerMessageId: msg.providerMessageId },
+        });
+        if (existing) continue;
+        const { classification, confidence, requiresAction } = classifyEmail(msg.subject, msg.bodyText || msg.snippet);
+        await deps.prisma.$transaction(async (tx) => {
+          const conv = await tx.conversation.create({
+            data: {
+              businessId: tenant.businessId,
+              emailAccountId: account.id,
+              subject: msg.subject,
+              counterpartyEmail: msg.from.address || 'unknown@unknown.invalid',
+              lastMessageAt: msg.receivedAt,
+            },
+          });
+          await tx.emailMessage.create({
+            data: {
+              conversationId: conv.id,
+              emailAccountId: account.id,
+              providerMessageId: msg.providerMessageId,
+              direction: 'INBOUND',
+              fromAddress: msg.from.address || 'unknown@unknown.invalid',
+              toAddresses: msg.to,
+              ccAddresses: msg.cc,
+              subject: msg.subject,
+              snippet: msg.snippet,
+              bodyText: msg.bodyText,
+              receivedAt: msg.receivedAt,
+              classification,
+              classificationConfidence: confidence,
+              requiresAction,
+              draftStatus: 'NONE',
+            },
+          });
+        });
+        created++;
+      }
+
+      await deps.prisma.emailAccount.update({ where: { id: account.id }, data: { lastSyncedAt: new Date() } });
+      res.json({ data: { synced: true, provider: account.provider, fetched: parsed.length, created } });
+    }),
+  );
+
   return router;
+}
+
+function classifyEmail(subject: string, body: string): { classification: 'INVOICE' | 'STATEMENT' | 'REMITTANCE' | 'QUERY' | 'OTHER' | 'UNCLASSIFIED'; confidence: number; requiresAction: boolean } {
+  const text = `${subject} ${body}`.toLowerCase();
+  const rules: Array<{ match: RegExp; classification: 'INVOICE' | 'STATEMENT' | 'REMITTANCE' | 'QUERY' | 'OTHER'; confidence: number; requiresAction: boolean }> = [
+    { match: /\b(invoice|inv-|amount due|due date|tax invoice)\b/, classification: 'INVOICE', confidence: 0.82, requiresAction: true },
+    { match: /\b(statement of account|account statement|monthly statement)\b/, classification: 'STATEMENT', confidence: 0.8, requiresAction: true },
+    { match: /\b(remittance|payment advice|proof of payment|paid|mpesa confirmation)\b/, classification: 'REMITTANCE', confidence: 0.8, requiresAction: false },
+    { match: /\b(query|question|clarify|dispute|support|help|cannot|error)\b/, classification: 'QUERY', confidence: 0.62, requiresAction: true },
+  ];
+  for (const rule of rules) {
+    if (rule.match.test(text)) return { classification: rule.classification, confidence: rule.confidence, requiresAction: rule.requiresAction };
+  }
+  return { classification: 'OTHER', confidence: 0.45, requiresAction: false };
 }

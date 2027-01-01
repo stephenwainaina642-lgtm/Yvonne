@@ -11,6 +11,7 @@ import type { AppDeps } from '../types';
 import { createIntegrationSchema, updateIntegrationSchema } from '@yvonne/validation';
 import { encryptSecret } from '@yvonne/email';
 import { newWebhookSecret } from '../services/storage';
+import { upsertPostingMapping } from '../services/integrations-service';
 
 export function createIntegrationsRouter(deps: AppDeps): Router {
   const router = Router();
@@ -19,7 +20,7 @@ export function createIntegrationsRouter(deps: AppDeps): Router {
   // ── Integrations list ───────────────────────────────────────────────────────
 
   router.get(
-    '/integrations',
+    '/',
     requirePermission('integrations:read'),
     asyncHandler(async (req: Request, res: Response) => {
       const tenant = getTenant(req);
@@ -34,7 +35,7 @@ export function createIntegrationsRouter(deps: AppDeps): Router {
   // ── Integration create ──────────────────────────────────────────────────────
 
   router.post(
-    '/integrations',
+    '/',
     requirePermission('integrations:manage'),
     asyncHandler(async (req: Request, res: Response) => {
       const tenant = getTenant(req);
@@ -83,7 +84,7 @@ export function createIntegrationsRouter(deps: AppDeps): Router {
   // ── Integration update ──────────────────────────────────────────────────────
 
   router.patch(
-    '/integrations/:id',
+    '/:id',
     requirePermission('integrations:manage'),
     asyncHandler(async (req: Request, res: Response) => {
       const tenant = getTenant(req);
@@ -108,8 +109,8 @@ export function createIntegrationsRouter(deps: AppDeps): Router {
   // ── Integration credentials (encrypted storage) ─────────────────────────────
 
   router.get(
-    '/integrations/:id/credentials',
-    requirePermission('integrations:read'),
+    '/:id/credentials',
+    requirePermission('integrations:manage'),
     asyncHandler(async (req: Request, res: Response) => {
       const tenant = getTenant(req);
       const id = z.string().cuid().parse(req.params.id);
@@ -126,7 +127,7 @@ export function createIntegrationsRouter(deps: AppDeps): Router {
   );
 
   router.post(
-    '/integrations/:id/credentials',
+    '/:id/credentials',
     requirePermission('integrations:manage'),
     asyncHandler(async (req: Request, res: Response) => {
       const tenant = getTenant(req);
@@ -153,7 +154,7 @@ export function createIntegrationsRouter(deps: AppDeps): Router {
   // ── Webhook events ──────────────────────────────────────────────────────────
 
   router.get(
-    '/integrations/:id/webhook-events',
+    '/:id/webhook-events',
     requirePermission('integrations:read'),
     asyncHandler(async (req: Request, res: Response) => {
       const tenant = getTenant(req);
@@ -167,10 +168,59 @@ export function createIntegrationsRouter(deps: AppDeps): Router {
     }),
   );
 
+  // -- Accounting mappings (provider event -> posting rules) ------------------
+
+  router.get(
+    '/:id/mappings',
+    requirePermission('integrations:read'),
+    asyncHandler(async (req: Request, res: Response) => {
+      const tenant = getTenant(req);
+      const id = z.string().cuid().parse(req.params.id);
+      const integration = await deps.prisma.integration.findFirst({ where: { id, businessId: tenant.businessId } });
+      if (!integration) throw Errors.notFound('Integration');
+      const mappings = await deps.prisma.accountingMapping.findMany({
+        where: { integrationId: integration.id, businessId: tenant.businessId },
+        orderBy: [{ eventType: 'asc' }],
+      });
+      res.json({ data: mappings });
+    }),
+  );
+
+  router.post(
+    '/:id/mappings',
+    requirePermission('integrations:manage'),
+    asyncHandler(async (req: Request, res: Response) => {
+      const tenant = getTenant(req);
+      const id = z.string().cuid().parse(req.params.id);
+      const integration = await deps.prisma.integration.findFirst({ where: { id, businessId: tenant.businessId } });
+      if (!integration) throw Errors.notFound('Integration');
+      const input = validateBody(
+        z.object({
+          eventType: z.string().trim().min(1).max(120),
+          isActive: z.boolean().default(true),
+          mapping: z.record(z.unknown()),
+        }),
+        req.body,
+      );
+      const mapping = await upsertPostingMapping(deps.prisma, tenant, integration, input);
+      await recordAudit(deps.prisma, {
+        organizationId: tenant.organizationId,
+        businessId: tenant.businessId,
+        actorType: tenant.actorType,
+        actorId: tenant.actorId,
+        action: 'integration.mapping_upserted',
+        entityType: 'AccountingMapping',
+        entityId: mapping.id,
+        after: { integrationId: integration.id, eventType: mapping.eventType, isActive: mapping.isActive },
+      });
+      res.status(201).json({ data: { mapping } });
+    }),
+  );
+
   // ── Webhook secret (regenerate - returns plaintext once) ────────────────────
 
   router.post(
-    '/integrations/:id/webhook-secret',
+    '/:id/webhook-secret',
     requirePermission('integrations:manage'),
     asyncHandler(async (req: Request, res: Response) => {
       const tenant = getTenant(req);

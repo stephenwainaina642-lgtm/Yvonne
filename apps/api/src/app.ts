@@ -113,6 +113,23 @@ export function createApp(deps: AppDeps) {
   // Health check
   app.get('/healthz', (_req, res) => res.json({ ok: true }));
 
+  // Configuration status (no secrets, booleans only)
+  app.get('/api/v1/system/status', (_req, res) => {
+    const c = deps.config;
+    res.json({
+      data: {
+        database: Boolean(c.databaseUrl),
+        realtimeVoice: Boolean(c.voice?.openaiApiKey),
+        ai: Boolean(c.ai?.apiKey || c.ai?.gatewayApiKey),
+        gmailOAuth: Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET),
+        outlookOAuth: Boolean(process.env.MICROSOFT_CLIENT_ID && process.env.MICROSOFT_CLIENT_SECRET),
+        stripe: Boolean(process.env.STRIPE_SECRET_KEY),
+        nexaPos: Boolean(process.env.NEXAPOS_API_BASE_URL),
+        documentExtraction: Boolean(process.env.DOCUMENT_EXTRACTION_PROVIDER),
+      },
+    });
+  });
+
   // Error handlers (must be after all routes)
   app.use(notFoundHandler);
   app.use(createErrorHandler());

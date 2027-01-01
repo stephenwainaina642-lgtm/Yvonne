@@ -10,12 +10,19 @@ export default function CommunicationsPage() {
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [accountId, setAccountId] = useState('');
+  const [to, setTo] = useState('');
+  const [subject, setSubject] = useState('');
+  const [body, setBody] = useState('');
+  const [saving, setSaving] = useState(false);
 
   async function load() {
     try {
       const [a, d] = await Promise.all([apiGet<EmailAccount[]>('/communications/email-accounts'), apiGet<Draft[]>('/communications/drafts')]);
-      setAccounts(Array.isArray(a.data) ? a.data : []);
+      const accs = Array.isArray(a.data) ? a.data : [];
+      setAccounts(accs);
       setDrafts(Array.isArray(d.data) ? d.data : []);
+      if (!accountId && accs[0]?.id) setAccountId(accs[0].id);
     } catch (e) { setError(e instanceof Error ? e.message : 'Failed to load'); }
   }
   useEffect(() => { void load(); }, []);
@@ -25,6 +32,15 @@ export default function CommunicationsPage() {
     try { await apiPost(`/communications/email-accounts/${id}/sync`, {}); await load(); }
     catch (e) { setError(e instanceof Error ? e.message : 'Sync failed'); }
     finally { setBusy(null); }
+  }
+
+  async function createDraft(e: React.FormEvent) {
+    e.preventDefault(); setSaving(true); setError(null);
+    try {
+      await apiPost('/communications/drafts', { emailAccountId: accountId, toAddresses: [to], subject, bodyText: body });
+      setTo(''); setSubject(''); setBody('');
+      await load();
+    } catch (e: any) { setError(e.message); } finally { setSaving(false); }
   }
 
   return (
@@ -42,6 +58,16 @@ export default function CommunicationsPage() {
         ))}
         {accounts.length === 0 && <p className="text-gray-500 text-sm">No email accounts connected.</p>}
       </div>
+
+      <h2 className="font-semibold mb-2">Compose draft</h2>
+      <form onSubmit={createDraft} className="border rounded bg-white p-4 mb-6 grid gap-3">
+        <label className="text-sm">From account<select className="border rounded px-3 py-2 w-full" value={accountId} onChange={(e)=>setAccountId(e.target.value)} required><option value="">Select account</option>{accounts.map((a)=><option key={a.id} value={a.id}>{a.emailAddress} ({a.provider})</option>)}</select></label>
+        <input className="border rounded px-3 py-2" placeholder="To (email)" value={to} onChange={(e)=>setTo(e.target.value)} required />
+        <input className="border rounded px-3 py-2" placeholder="Subject" value={subject} onChange={(e)=>setSubject(e.target.value)} required />
+        <textarea className="border rounded px-3 py-2 min-h-28" placeholder="Message body" value={body} onChange={(e)=>setBody(e.target.value)} required />
+        <div><button disabled={saving || !accountId} className="px-4 py-2 bg-blue-600 text-white rounded disabled:opacity-50">{saving ? 'Saving…' : 'Save draft'}</button></div>
+      </form>
+
       <h2 className="font-semibold mb-2">Drafts</h2>
       <div className="space-y-2">
         {drafts.map((d) => (

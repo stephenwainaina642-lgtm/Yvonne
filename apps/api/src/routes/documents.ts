@@ -120,5 +120,61 @@ export function createDocumentsRouter(deps: AppDeps): Router {
     }),
   );
 
+  router.post(
+    '/:id/extract',
+    requirePermission('documents:verify'),
+    asyncHandler(async (req: Request, res: Response) => {
+      const tenant = getTenant(req);
+      const id = z.string().cuid().parse(req.params.id);
+      const doc = await deps.prisma.document.findFirst({ where: { id, businessId: tenant.businessId } });
+      if (!doc) throw Errors.notFound('Document');
+      const provider = process.env.DOCUMENT_EXTRACTION_PROVIDER?.trim();
+      if (!provider) {
+        throw Errors.notConfigured('Document extraction provider (set DOCUMENT_EXTRACTION_PROVIDER and provider credentials)');
+      }
+      // Provider is named but no live adapter is wired in this build.
+      throw Errors.notConfigured(`Document extraction provider "${provider}" adapter`);
+    }),
+  );
+
+  router.post(
+    '/:id/review',
+    requirePermission('documents:verify'),
+    asyncHandler(async (req: Request, res: Response) => {
+      const tenant = getTenant(req);
+      const id = z.string().cuid().parse(req.params.id);
+      const input = validateBody(z.object({
+        status: z.enum(['UPLOADED', 'SCANNING', 'EXTRACTING', 'NEEDS_REVIEW', 'VERIFIED', 'REJECTED', 'ARCHIVED']).default('VERIFIED'),
+        reviewNotes: z.string().trim().max(2000).optional(),
+      }), req.body ?? {});
+      const existing = await deps.prisma.document.findFirst({ where: { id, businessId: tenant.businessId } });
+      if (!existing) throw Errors.notFound('Document');
+      const doc = await deps.prisma.$transaction(async (tx) => {
+        const updated = await tx.document.update({
+          where: { id: existing.id },
+          data: {
+            status: input.status,
+            reviewNotes: input.reviewNotes ?? existing.reviewNotes,
+            verifiedById: input.status === 'VERIFIED' ? (tenant.userId ?? null) : existing.verifiedById,
+            verifiedAt: input.status === 'VERIFIED' ? new Date() : existing.verifiedAt,
+          },
+        });
+        await recordAudit(tx, {
+          organizationId: tenant.organizationId,
+          businessId: tenant.businessId,
+          actorType: tenant.actorType,
+          actorId: tenant.actorId,
+          action: 'document.reviewed',
+          entityType: 'Document',
+          entityId: updated.id,
+          before: { status: existing.status },
+          after: { status: updated.status, reviewNotes: updated.reviewNotes },
+        });
+        return updated;
+      });
+      res.json({ data: { document: doc } });
+    }),
+  );
+
   return router;
 }

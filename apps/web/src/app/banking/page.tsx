@@ -42,6 +42,17 @@ export default function BankingPage() {
     catch (e:any) { setError(e.message); } finally { setSaving(false); }
   }
 
+  async function matchJournal(id: string) {
+    const journalId = window.prompt('Journal entry ID to match (leave blank to clear):');
+    if (journalId === null) return;
+    setSaving(true); setError(null);
+    try {
+      const body = { matchedJournalEntryId: journalId.trim() || null, status: journalId.trim() ? 'MATCHED' : 'UNMATCHED' };
+      await fetch((await import('../../lib/api')).getBaseUrl() + `/banking/transactions/${id}`, { method: 'PATCH', credentials: 'include', headers: { 'Content-Type': 'application/json', ...(typeof window !== 'undefined' && localStorage.getItem('yvonne_csrf') ? { 'x-csrf-token': localStorage.getItem('yvonne_csrf') as string } : {}), ...(typeof window !== 'undefined' && localStorage.getItem('yvonne_session') ? { Authorization: `Bearer ${localStorage.getItem('yvonne_session')}` } : {}) }, body: JSON.stringify(body) }).then(async (r)=>{ const b=await r.json().catch(()=>({})); if(!r.ok) throw new Error(b?.error?.message || 'Update failed'); });
+      await load();
+    } catch (e:any) { setError(e.message); } finally { setSaving(false); }
+  }
+
   return (
     <div>
       <h1 className="text-2xl font-bold mb-4">Banking</h1>
@@ -62,7 +73,7 @@ export default function BankingPage() {
         <tbody>{accounts.map((a:any)=>(<tr key={a.id} className="border-t"><td className="p-2">{a.name}</td><td className="p-2">{a.bankName}</td><td className="p-2">{a.currency}</td><td className="p-2">{a.isActive ? 'Yes' : 'No'}</td></tr>))}</tbody></table>{accounts.length===0 && <p className="p-4 text-gray-500">No bank accounts.</p>}</div>
       <h2 className="font-semibold mb-2">Recent transactions</h2>
       <div className="border rounded bg-white overflow-hidden"><table className="w-full text-sm"><thead className="bg-gray-50 text-left"><tr><th className="p-2">Date</th><th className="p-2">Account</th><th className="p-2">Description</th><th className="p-2">Amount</th><th className="p-2">Status</th><th className="p-2">Action</th></tr></thead>
-        <tbody>{txns.map((t:any)=>(<tr key={t.id} className="border-t"><td className="p-2">{String(t.date).slice(0,10)}</td><td className="p-2">{t.bankAccount?.name ?? '-'}</td><td className="p-2">{t.description}</td><td className="p-2">{String(t.amount)} {t.currency}</td><td className="p-2">{t.status}</td><td className="p-2 flex gap-2">{t.status !== 'MATCHED' && <button disabled={saving} onClick={()=>void setTxnStatus(t.id,'MATCHED')} className="px-2 py-1 border rounded text-xs">Match</button>}{t.status !== 'RECONCILED' && <button disabled={saving} onClick={()=>void setTxnStatus(t.id,'RECONCILED')} className="px-2 py-1 border rounded text-xs">Reconcile</button>}</td></tr>))}</tbody></table>{txns.length===0 && <p className="p-4 text-gray-500">No bank transactions.</p>}</div>
+        <tbody>{txns.map((t:any)=>(<tr key={t.id} className="border-t"><td className="p-2">{String(t.date).slice(0,10)}</td><td className="p-2">{t.bankAccount?.name ?? '-'}</td><td className="p-2">{t.description}</td><td className="p-2">{String(t.amount)} {t.currency}</td><td className="p-2">{t.status}{t.matchedJournalEntryId ? ` (JE ${String(t.matchedJournalEntryId).slice(0,8)})` : ''}</td><td className="p-2 flex gap-2">{t.status !== 'MATCHED' && <button disabled={saving} onClick={()=>void setTxnStatus(t.id,'MATCHED')} className="px-2 py-1 border rounded text-xs">Match</button>}{t.status !== 'RECONCILED' && <button disabled={saving} onClick={()=>void setTxnStatus(t.id,'RECONCILED')} className="px-2 py-1 border rounded text-xs">Reconcile</button>}<button disabled={saving} onClick={()=>void matchJournal(t.id)} className="px-2 py-1 border rounded text-xs">Match JE</button></td></tr>))}</tbody></table>{txns.length===0 && <p className="p-4 text-gray-500">No bank transactions.</p>}</div>
     </div>
   );
 }

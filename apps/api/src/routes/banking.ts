@@ -89,21 +89,34 @@ export function createBankingRouter(deps: AppDeps): Router {
     asyncHandler(async (req: Request, res: Response) => {
       const tenant = getTenant(req);
       const id = z.string().cuid().parse(req.params.id);
-      const input = validateBody(z.object({ status: z.enum(['UNMATCHED', 'MATCHED', 'RECONCILED', 'EXCLUDED']) }), req.body);
+      const input = validateBody(z.object({
+        status: z.enum(['UNMATCHED', 'MATCHED', 'RECONCILED', 'EXCLUDED']).optional(),
+        matchedJournalEntryId: z.string().cuid().nullable().optional(),
+      }), req.body);
       const existing = await deps.prisma.bankTransaction.findFirst({ where: { id, bankAccount: { businessId: tenant.businessId } } });
       if (!existing) throw Errors.notFound('Bank transaction');
+      if (input.matchedJournalEntryId) {
+        const je = await deps.prisma.journalEntry.findFirst({ where: { id: input.matchedJournalEntryId, businessId: tenant.businessId } });
+        if (!je) throw Errors.validation('matchedJournalEntryId must reference a journal entry in this business');
+      }
       const tx = await deps.prisma.$transaction(async (db) => {
-        const updated = await db.bankTransaction.update({ where: { id: existing.id }, data: { status: input.status } });
+        const updated = await db.bankTransaction.update({
+          where: { id: existing.id },
+          data: {
+            ...(input.status ? { status: input.status } : {}),
+            ...(input.matchedJournalEntryId !== undefined ? { matchedJournalEntryId: input.matchedJournalEntryId } : {}),
+          },
+        });
         await recordAudit(db, {
           organizationId: tenant.organizationId,
           businessId: tenant.businessId,
           actorType: tenant.actorType,
           actorId: tenant.actorId,
-          action: 'bank_transaction.status_updated',
+          action: 'bank_transaction.updated',
           entityType: 'BankTransaction',
           entityId: updated.id,
-          before: { status: existing.status },
-          after: { status: updated.status },
+          before: { status: existing.status, matchedJournalEntryId: existing.matchedJournalEntryId },
+          after: { status: updated.status, matchedJournalEntryId: updated.matchedJournalEntryId },
         });
         return updated;
       });

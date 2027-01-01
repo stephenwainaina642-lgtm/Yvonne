@@ -41,6 +41,26 @@ export default function DocumentsPage() {
     } catch (err: any) { setError(err.message); } finally { setSaving(false); }
   }
 
+  async function review(id: string, status: string) {
+    setSaving(true); setError(null);
+    try {
+      const res = await fetch(`${getBaseUrl()}/documents/${id}/review`, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json', ...authHeaders() }, body: JSON.stringify({ status }) });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body?.error?.message || 'Review failed');
+      await load();
+    } catch (err: any) { setError(err.message); } finally { setSaving(false); }
+  }
+
+  async function extract(id: string) {
+    setSaving(true); setError(null);
+    try {
+      const res = await fetch(`${getBaseUrl()}/documents/${id}/extract`, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json', ...authHeaders() }, body: '{}' });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body?.error?.message || 'Extraction failed');
+      await load();
+    } catch (err: any) { setError(err.message); } finally { setSaving(false); }
+  }
+
   return (
     <div>
       <h1 className="text-2xl font-bold mb-4">Documents</h1>
@@ -52,8 +72,8 @@ export default function DocumentsPage() {
         <button disabled={saving || !file} className="px-4 py-2 bg-blue-600 text-white rounded disabled:opacity-50">{saving ? 'Uploading…' : 'Upload'}</button>
       </form>
       <div className="border rounded bg-white overflow-hidden">
-        <table className="w-full text-sm"><thead className="bg-gray-50 text-left"><tr><th className="p-2">Name</th><th className="p-2">Type</th><th className="p-2">Status</th><th className="p-2">Size</th><th className="p-2">Created</th></tr></thead>
-          <tbody>{items.map((d:any)=>(<tr key={d.id} className="border-t"><td className="p-2"><a className="text-blue-700 underline" href={`${getBaseUrl()}/documents/${d.id}/content`} target="_blank" rel="noreferrer">{d.fileName}</a></td><td className="p-2">{d.type}</td><td className="p-2">{d.status}</td><td className="p-2">{d.sizeBytes}</td><td className="p-2">{new Date(d.createdAt).toLocaleString()}</td></tr>))}</tbody>
+        <table className="w-full text-sm"><thead className="bg-gray-50 text-left"><tr><th className="p-2">Name</th><th className="p-2">Type</th><th className="p-2">Status</th><th className="p-2">Size</th><th className="p-2">Created</th><th className="p-2">Actions</th></tr></thead>
+          <tbody>{items.map((d:any)=>(<tr key={d.id} className="border-t"><td className="p-2"><a className="text-blue-700 underline" href={`${getBaseUrl()}/documents/${d.id}/content`} target="_blank" rel="noreferrer">{d.fileName}</a></td><td className="p-2">{d.type}</td><td className="p-2">{d.status}</td><td className="p-2">{d.sizeBytes}</td><td className="p-2">{new Date(d.createdAt).toLocaleString()}</td><td className="p-2 flex gap-2"><button disabled={saving} onClick={()=>void extract(d.id)} className="px-2 py-1 border rounded text-xs">Extract</button><button disabled={saving} onClick={()=>void review(d.id,'VERIFIED')} className="px-2 py-1 border rounded text-xs">Verify</button></td></tr>))}</tbody>
         </table>
         {items.length === 0 && !error && <p className="p-4 text-gray-500">No documents.</p>}
       </div>

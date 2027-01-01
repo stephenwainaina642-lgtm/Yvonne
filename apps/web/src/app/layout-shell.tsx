@@ -6,6 +6,7 @@ const NAV_ITEMS = [
   { href: '/dashboard', label: 'Dashboard' },
   { href: '/invoices', label: 'Invoices' },
   { href: '/bills', label: 'Bills' },
+  { href: '/expenses', label: 'Expenses' },
   { href: '/customers', label: 'Customers' },
   { href: '/suppliers', label: 'Suppliers' },
   { href: '/journals', label: 'Journals' },

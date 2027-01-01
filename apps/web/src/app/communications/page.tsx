@@ -43,6 +43,18 @@ export default function CommunicationsPage() {
     } catch (e: any) { setError(e.message); } finally { setSaving(false); }
   }
 
+  async function sendDraft(id: string) {
+    setBusy(id); setError(null);
+    try { await apiPost(`/communications/messages/${id}/send`, {}); await load(); }
+    catch (e: any) { setError(e.message); } finally { setBusy(null); }
+  }
+
+  async function classifyDraft(id: string) {
+    setBusy(id); setError(null);
+    try { await apiPost(`/communications/messages/${id}/classify`, {}); await load(); }
+    catch (e: any) { setError(e.message); } finally { setBusy(null); }
+  }
+
   return (
     <div>
       <h1 className="text-2xl font-bold mb-4">Communications</h1>
@@ -71,7 +83,13 @@ export default function CommunicationsPage() {
       <h2 className="font-semibold mb-2">Drafts</h2>
       <div className="space-y-2">
         {drafts.map((d) => (
-          <div key={d.id} className="border rounded bg-white p-3"><div className="font-medium">{d.subject}</div><div className="text-sm text-gray-600">To: {d.toAddresses.join(', ')} · {d.draftStatus}</div></div>
+          <div key={d.id} className="border rounded bg-white p-3 flex items-center justify-between gap-4">
+            <div><div className="font-medium">{d.subject}</div><div className="text-sm text-gray-600">To: {d.toAddresses.join(', ')} · {d.draftStatus}</div></div>
+            <div className="flex gap-2">
+              <button disabled={busy===d.id} onClick={() => void classifyDraft(d.id)} className="px-2 py-1 border rounded text-xs">Classify</button>
+              <button disabled={busy===d.id} onClick={() => void sendDraft(d.id)} className="px-2 py-1 border rounded text-xs">Send</button>
+            </div>
+          </div>
         ))}
         {drafts.length === 0 && <p className="text-gray-500 text-sm">No drafts.</p>}
       </div>

@@ -29,7 +29,7 @@ prisma/        Prisma schema and migrations (packages/database/prisma)
 
 ## Getting started
 
-Requirements: Node >= 20.11, npm workspaces, a PostgreSQL 18 instance.
+Requirements: Node >= 20.11, npm workspaces, a PostgreSQL 18 instance. Set `DATABASE_URL`/`TEST_DATABASE_URL` to your local Postgres host/port (the `.env.example` shows 5432; some local installs use 5433).
 
 ```bash
 # 1. Install dependencies

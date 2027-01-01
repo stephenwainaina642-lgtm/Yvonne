@@ -21,7 +21,7 @@ This file is an honest account of what is implemented, tested, and verified in t
 - Live provider calls (OpenAI Realtime, Gmail/Outlook OAuth, nexaPOS, Stripe) require real credentials; they are wired through env-gated code paths and are **not** exercised in this environment.
 - OAuth start/callback flows for Gmail/Outlook (`/api/v1/communications/oauth/:provider/start` and `/callback`) are implemented with signed OAuth state and encrypted token storage; live provider token exchange is covered with a mocked fetch in tests.
 - Web app now has functional pages for all current nav sections (dashboard, customers, suppliers, invoices, bills, journals, accounts, reports, banking, documents, approvals, payroll, tax, integrations, communications, members, billing, audit) plus landing/login/register/chat/voice. Most pages are read/list views wired to existing APIs; banking/documents are honest placeholders (no fake data). Create/edit flows are still incomplete for many modules.
-- Production deployment (Docker, CI pipeline) is not set up.
+- CI workflow (.github/workflows/ci.yml) and Dockerfile/docker-compose were added but not live-verified in GitHub Actions or a production environment.
 
 ## Environment problems encountered and resolved
 

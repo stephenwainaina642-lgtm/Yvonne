@@ -105,6 +105,18 @@ export function createDocumentsRouter(deps: AppDeps): Router {
   );
 
   router.get(
+    '/:id',
+    requirePermission('documents:read'),
+    asyncHandler(async (req: Request, res: Response) => {
+      const tenant = getTenant(req);
+      const id = z.string().cuid().parse(req.params.id);
+      const doc = await deps.prisma.document.findFirst({ where: { id, businessId: tenant.businessId } });
+      if (!doc) throw Errors.notFound('Document');
+      res.json({ data: { document: doc } });
+    }),
+  );
+
+  router.get(
     '/:id/content',
     requirePermission('documents:read'),
     asyncHandler(async (req: Request, res: Response) => {

@@ -22,6 +22,7 @@ const NAV_ITEMS = [
   { href: '/members', label: 'Members' },
   { href: '/billing', label: 'Billing' },
   { href: '/audit', label: 'Audit' },
+  { href: '/status', label: 'Status' },
 ];
 
 export default function AppShell({ children }: { children: React.ReactNode }) {

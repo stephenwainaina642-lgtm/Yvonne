@@ -66,4 +66,23 @@ describe('Banking and documents APIs', () => {
     expect(list.status).toBe(200);
     expect(list.body.data.length).toBe(1);
   });
+
+  it('reviews a document and rejects extraction when no provider is configured', async () => {
+    const { agent, csrfToken } = await registerAgent();
+    const res = await agent
+      .post('/api/v1/documents')
+      .set('x-csrf-token', csrfToken)
+      .field('type', 'RECEIPT')
+      .attach('file', Buffer.from('hello'), { filename: 'receipt2.txt', contentType: 'text/plain' });
+    expect(res.status).toBe(201);
+    const id = res.body.data.document.id as string;
+
+    const review = await agent.post(`/api/v1/documents/${id}/review`).set('x-csrf-token', csrfToken).send({ status: 'VERIFIED', reviewNotes: 'Looks good' });
+    expect(review.status).toBe(200);
+    expect(review.body.data.document.status).toBe('VERIFIED');
+
+    const extract = await agent.post(`/api/v1/documents/${id}/extract`).set('x-csrf-token', csrfToken).send({});
+    expect(extract.status).toBe(503);
+    expect(extract.body.error.code).toBe('NOT_CONFIGURED');
+  });
 });

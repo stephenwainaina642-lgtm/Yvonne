@@ -70,6 +70,13 @@ export default function JournalsPage() {
     finally { setBusy(null); }
   }
 
+  async function reopenPeriod(id: string) {
+    setBusy(id); setError(null);
+    try { await apiPost(`/businesses/periods/${id}/reopen`, {}); await load(); }
+    catch (e: any) { setError(e.message); }
+    finally { setBusy(null); }
+  }
+
   return (
     <div>
       <h1 className="text-2xl font-bold mb-4">Journals</h1>
@@ -78,7 +85,7 @@ export default function JournalsPage() {
       <h2 className="font-semibold mb-2">Accounting periods</h2>
       <div className="border rounded bg-white overflow-hidden mb-6">
         <table className="w-full text-sm"><thead className="bg-gray-50 text-left"><tr><th className="p-2">Name</th><th className="p-2">Range</th><th className="p-2">Status</th><th className="p-2">Action</th></tr></thead>
-          <tbody>{periods.map((p)=>(<tr key={p.id} className="border-t"><td className="p-2">{p.name}</td><td className="p-2">{String(p.startDate).slice(0,10)} - {String(p.endDate).slice(0,10)}</td><td className="p-2">{p.status}</td><td className="p-2">{p.status === 'OPEN' && <button disabled={busy===p.id} onClick={()=>void closePeriod(p.id)} className="px-2 py-1 border rounded text-xs">Close</button>}</td></tr>))}</tbody>
+          <tbody>{periods.map((p)=>(<tr key={p.id} className="border-t"><td className="p-2">{p.name}</td><td className="p-2">{String(p.startDate).slice(0,10)} - {String(p.endDate).slice(0,10)}</td><td className="p-2">{p.status}</td><td className="p-2 flex gap-2">{p.status === 'OPEN' && <button disabled={busy===p.id} onClick={()=>void closePeriod(p.id)} className="px-2 py-1 border rounded text-xs">Close</button>}{p.status === 'CLOSED' && <button disabled={busy===p.id} onClick={()=>void reopenPeriod(p.id)} className="px-2 py-1 border rounded text-xs">Reopen</button>}</td></tr>))}</tbody>
         </table>
         {periods.length === 0 && <p className="p-4 text-gray-500">No periods.</p>}
       </div>

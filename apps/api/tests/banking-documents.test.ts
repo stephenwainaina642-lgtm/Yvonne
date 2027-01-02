@@ -85,4 +85,20 @@ describe('Banking and documents APIs', () => {
     expect(extract.status).toBe(503);
     expect(extract.body.error.code).toBe('NOT_CONFIGURED');
   });
+
+  it('imports bank transactions idempotently by externalId', async () => {
+    const { agent, csrfToken, businessId } = await registerAgent();
+    const gl = await prisma.account.findFirst({ where: { businessId, type: 'ASSET' } });
+    const acc = await agent.post('/api/v1/banking/accounts').set('x-csrf-token', csrfToken).send({ name: 'Main', bankName: 'KCB', accountNumberMasked: '****1234', currency: 'KES', glAccountId: gl!.id, openingBalance: 0 });
+    expect(acc.status).toBe(201);
+    const accountId = acc.body.data.account.id as string;
+
+    const payload = { rows: [{ date: '2027-01-05', description: 'Deposit', amount: 500, externalId: 'ext-1' }] };
+    const first = await agent.post(`/api/v1/banking/accounts/${accountId}/import`).set('x-csrf-token', csrfToken).send(payload);
+    expect(first.status).toBe(201);
+    expect(first.body.data.created).toBe(1);
+    const second = await agent.post(`/api/v1/banking/accounts/${accountId}/import`).set('x-csrf-token', csrfToken).send(payload);
+    expect(second.status).toBe(201);
+    expect(second.body.data.created).toBe(0);
+  });
 });

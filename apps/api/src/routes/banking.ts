@@ -83,6 +83,62 @@ export function createBankingRouter(deps: AppDeps): Router {
     }),
   );
 
+  router.post(
+    '/accounts/:accountId/import',
+    requirePermission('banking:manage'),
+    asyncHandler(async (req: Request, res: Response) => {
+      const tenant = getTenant(req);
+      const accountId = z.string().cuid().parse(req.params.accountId);
+      const input = validateBody(z.object({
+        rows: z.array(z.object({
+          date: z.string().trim().min(1),
+          description: z.string().trim().min(1).max(500),
+          amount: z.coerce.number(),
+          currency: z.string().trim().toUpperCase().length(3).optional(),
+          reference: z.string().trim().max(120).optional(),
+          externalId: z.string().trim().max(120).optional(),
+        })).min(1).max(500),
+      }), req.body);
+      const account = await deps.prisma.bankAccount.findFirst({ where: { id: accountId, businessId: tenant.businessId } });
+      if (!account) throw Errors.notFound('Bank account');
+
+      let created = 0;
+      for (const row of input.rows) {
+        const date = new Date(row.date);
+        if (Number.isNaN(date.getTime())) throw Errors.validation(`Invalid date: ${row.date}`);
+        if (row.externalId) {
+          const exists = await deps.prisma.bankTransaction.findFirst({ where: { bankAccountId: account.id, externalId: row.externalId } });
+          if (exists) continue;
+        }
+        await deps.prisma.bankTransaction.create({
+          data: {
+            businessId: tenant.businessId,
+            bankAccountId: account.id,
+            date,
+            description: row.description,
+            amount: row.amount,
+            currency: row.currency ?? account.currency,
+            reference: row.reference ?? null,
+            externalId: row.externalId ?? null,
+            status: 'UNMATCHED',
+          },
+        });
+        created++;
+      }
+      await recordAudit(deps.prisma, {
+        organizationId: tenant.organizationId,
+        businessId: tenant.businessId,
+        actorType: tenant.actorType,
+        actorId: tenant.actorId,
+        action: 'bank_transactions.imported',
+        entityType: 'BankAccount',
+        entityId: account.id,
+        after: { submitted: input.rows.length, created },
+      });
+      res.status(201).json({ data: { submitted: input.rows.length, created } });
+    }),
+  );
+
   router.patch(
     '/transactions/:id',
     requirePermission('banking:reconcile'),

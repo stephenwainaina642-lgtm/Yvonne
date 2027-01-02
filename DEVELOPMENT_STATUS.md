@@ -6,7 +6,7 @@ This file is an honest account of what is implemented, tested, and verified in t
 
 - Prisma schema + initial migration applied to `yvonne_dev`; dev DB seeded with system roles and subscription plans.
 - Shared packages with unit tests: `@yvonne/database`, `@yvonne/validation`, `@yvonne/permissions`, `@yvonne/payroll-engine`, `@yvonne/agent-core`, `@yvonne/shared`, plus provider integration packages (nexaPOS, Gmail, Outlook, banking) — 16 test files / 106 tests pass via `npm run test:unit`.
-- API tests pass against the `yvonne_test` database via `npm run test -w @yvonne/api` (23/23): foundation (7), OAuth (3), webhooks (2), voice (4), approvals (2), communications drafts/classify/sync-guard (2), banking/documents (2), end-to-end sales flow (1).
+- API tests pass against the `yvonne_test` database via `npm run test -w @yvonne/api` (24/24): foundation (7), OAuth (3), webhooks (2), voice (4), approvals (2), communications drafts/classify/sync-guard (2), banking/documents (3), end-to-end sales flow (1).
 - API route modules (typechecked): auth, organizations, accounting (journals, accounts, periods, reports), sales, purchases, expenses, payroll (employees, runs, approve), tax (rates, returns, compliance tasks), billing (plans, subscription, usage, payments), integrations (CRUD, encrypted credentials, webhook secret), audit, communications (email accounts, conversations, message send), voice (session create/list/get/end), assistant (turn, sessions, messages).
 - Worker: nexaPOS sync job processing, PENDING approval/request and invitation expiry, trialing → CANCELED transitions.
 - Approvals API: `/api/v1/approvals` (list/get, decide with self-approval guard, policy list/upsert, policy simulation).

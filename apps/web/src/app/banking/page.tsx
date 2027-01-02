@@ -13,6 +13,8 @@ export default function BankingPage() {
   const [masked, setMasked] = useState('');
   const [currency, setCurrency] = useState('KES');
   const [glAccountId, setGlAccountId] = useState('');
+  const [importAccountId, setImportAccountId] = useState('');
+  const [importJson, setImportJson] = useState('[{"date":"2027-01-01","description":"Sample","amount":1000,"reference":"REF1"}]');
 
   async function load() {
     try {
@@ -23,6 +25,7 @@ export default function BankingPage() {
       const cash = all.filter((x:any)=>x.type==='ASSET');
       setGlAccounts(cash);
       if (!glAccountId && cash[0]?.id) setGlAccountId(cash[0].id);
+      if (!importAccountId && (Array.isArray(a.data) ? a.data[0]?.id : undefined)) setImportAccountId(a.data[0].id);
     } catch (e:any) { setError(e.message); }
   }
   useEffect(() => { void load(); }, []);
@@ -40,6 +43,15 @@ export default function BankingPage() {
     setSaving(true); setError(null);
     try { await fetch((await import('../../lib/api')).getBaseUrl() + `/banking/transactions/${id}`, { method: 'PATCH', credentials: 'include', headers: { 'Content-Type': 'application/json', ...(typeof window !== 'undefined' && localStorage.getItem('yvonne_csrf') ? { 'x-csrf-token': localStorage.getItem('yvonne_csrf') as string } : {}), ...(typeof window !== 'undefined' && localStorage.getItem('yvonne_session') ? { Authorization: `Bearer ${localStorage.getItem('yvonne_session')}` } : {}) }, body: JSON.stringify({ status }) }).then(async (r)=>{ const b=await r.json().catch(()=>({})); if(!r.ok) throw new Error(b?.error?.message || 'Update failed'); }); await load(); }
     catch (e:any) { setError(e.message); } finally { setSaving(false); }
+  }
+
+  async function importRows(e: React.FormEvent) {
+    e.preventDefault(); setSaving(true); setError(null);
+    try {
+      const rows = JSON.parse(importJson);
+      await apiPost(`/banking/accounts/${importAccountId}/import`, { rows });
+      await load();
+    } catch (e:any) { setError(e.message); } finally { setSaving(false); }
   }
 
   async function matchJournal(id: string) {
@@ -66,6 +78,13 @@ export default function BankingPage() {
         <input className="border rounded px-3 py-2" placeholder="Currency" value={currency} onChange={(e)=>setCurrency(e.target.value)} />
         <label className="text-sm md:col-span-2">GL account (asset)<select className="border rounded px-3 py-2 w-full" value={glAccountId} onChange={(e)=>setGlAccountId(e.target.value)} required><option value="">Select GL account</option>{glAccounts.map((a:any)=><option key={a.id} value={a.id}>{a.code} - {a.name}</option>)}</select></label>
         <div className="md:col-span-3"><button disabled={saving} className="px-4 py-2 bg-blue-600 text-white rounded disabled:opacity-50">{saving ? 'Saving…' : 'Add bank account'}</button></div>
+      </form>
+
+      <h2 className="font-semibold mb-2">Import transactions (JSON rows)</h2>
+      <form onSubmit={importRows} className="border rounded bg-white p-4 mb-6 grid gap-3">
+        <label className="text-sm">Bank account<select className="border rounded px-3 py-2 w-full" value={importAccountId} onChange={(e)=>setImportAccountId(e.target.value)} required><option value="">Select bank account</option>{accounts.map((a:any)=><option key={a.id} value={a.id}>{a.name}</option>)}</select></label>
+        <label className="text-sm">Rows JSON<textarea className="border rounded px-3 py-2 w-full min-h-28 font-mono text-xs" value={importJson} onChange={(e)=>setImportJson(e.target.value)} /></label>
+        <div><button disabled={saving || !importAccountId} className="px-4 py-2 bg-blue-600 text-white rounded disabled:opacity-50">{saving ? 'Importing…' : 'Import'}</button></div>
       </form>
 
       <h2 className="font-semibold mb-2">Accounts</h2>
